@@ -81,6 +81,7 @@
   let lastMode = 'demo';
   const followups = {};
   let installPrompt = null;
+  let lastMarket = null;
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage full */ }
@@ -414,6 +415,125 @@
 
   /* ----------------------------- Leads ----------------------------- */
 
+  /* ----------------------------- Market ----------------------------- */
+
+  const SIGNALS = {
+    long: ['🟢 Buy bias', 'signal-long'],
+    short: ['🔴 Sell / avoid', 'signal-short'],
+    wait: ['🟡 Wait', 'signal-wait']
+  };
+
+  function mktMoney(n, cur) {
+    if (n == null || !isFinite(n)) return '—';
+    const sym = cur === 'INR' ? '₹' : cur === 'USD' ? '$' : (cur ? cur + ' ' : '');
+    const abs = Math.abs(n);
+    const frac = abs >= 1000 ? 0 : abs >= 1 ? 2 : 4;
+    return sym + Number(n).toLocaleString('en-IN', { maximumFractionDigits: frac, minimumFractionDigits: 0 });
+  }
+
+  function sparkSvg(vals) {
+    if (!vals || vals.length < 2) return '';
+    const w = 300, h = 54, pad = 4;
+    const min = Math.min(...vals), max = Math.max(...vals);
+    const span = max - min || 1;
+    const pts = vals.map((v, i) => {
+      const x = pad + (i * (w - 2 * pad)) / (vals.length - 1);
+      const y = h - pad - ((v - min) * (h - 2 * pad)) / span;
+      return x.toFixed(1) + ',' + y.toFixed(1);
+    }).join(' ');
+    const up = vals[vals.length - 1] >= vals[0];
+    return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="${up ? '#38d39f' : '#ff5d73'}" stroke-width="2" points="${pts}"/></svg>`;
+  }
+
+  function marketSizing(d) {
+    const cap = Number($('#mktCapital').value) || 0;
+    const rp = Number($('#mktRisk').value) || 0;
+    if (!d) return '';
+    if (cap <= 0) return 'Capital daalo (₹500 ya zyada).';
+    if (rp <= 0) return 'Risk % daalo (jaise 1 ya 2).';
+    const riskAmt = cap * rp / 100;
+    const riskTxt = inr(Math.round(riskAmt * 100) / 100);
+    if (d.stopLoss == null || !(d.stopLoss < d.price)) {
+      return `Max risk ${riskTxt} per trade. Abhi support price ke neeche nahi hai, isliye stop-loss level khud choose karo (price se neeche).`;
+    }
+    const perUnit = d.price - d.stopLoss;
+    const units = riskAmt / perUnit;
+    const isCrypto = /-USD$/.test(d.symbol);
+    if (isCrypto) {
+      if (units < 0.0001) return `Max risk ${riskTxt}. Stop ${mktMoney(perUnit, d.currency)} door hai, itne capital mein position bahut chhoti hogi.`;
+      return `Max risk ${riskTxt}. Entry ${mktMoney(d.price, d.currency)}, stop ${mktMoney(d.stopLoss, d.currency)} (distance ${mktMoney(perUnit, d.currency)}). Max position ≈ ${units.toFixed(4)} ${d.symbol.split('-')[0]}.`;
+    }
+    const whole = Math.floor(units);
+    if (whole < 1) {
+      return `Max risk ${riskTxt}. 1 unit par stop tak risk ${mktMoney(perUnit, d.currency)} hai, jo aapke risk budget se zyada hai. Isliye itne capital mein ye trade fit nahi hota.`;
+    }
+    return `Max risk ${riskTxt}. Entry ${mktMoney(d.price, d.currency)}, stop ${mktMoney(d.stopLoss, d.currency)} (distance ${mktMoney(perUnit, d.currency)}). Max ${whole} unit ≈ ${mktMoney(whole * d.price, d.currency)}.`;
+  }
+
+  function renderMarket(d) {
+    const box = $('#mktResult');
+    if (!d) { box.innerHTML = ''; return; }
+    const sig = SIGNALS[d.signal] || SIGNALS.wait;
+    const metric = (k, v) => `<div class="mini-card"><div class="kv"><span class="k">${k}</span>${v}</div></div>`;
+    box.innerHTML = `
+  <div class="panel">
+    <div class="result-head">
+      <strong>${esc(d.name || d.symbol)}</strong>
+      <span class="muted small">${esc(d.symbol)}${d.exchange ? ' · ' + esc(d.exchange) : ''} · ${esc(d.intervalLabel || d.interval)}</span>
+    </div>
+    <div class="mkt-price-row">
+      <div><span class="k">Price</span><strong class="mkt-price">${mktMoney(d.price, d.currency)}</strong></div>
+      <div><span class="k">Change</span><strong class="${d.changePct >= 0 ? 'up' : 'down'}">${d.changePct >= 0 ? '+' : ''}${Number(d.changePct || 0).toFixed(2)}%</strong></div>
+    </div>
+    ${sparkSvg(d.spark)}
+    <div class="signal-box ${sig[1]}">
+      <span class="signal-label">${sig[0]}</span>
+      <p>${esc(d.signalText || '')}</p>
+    </div>
+    <div class="cards">
+      <div class="mini-card">
+        <div class="kv"><span class="k">Reasons</span></div>
+        <ul class="reasons">${(d.reasons || []).map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+      </div>
+      <div class="mkt-grid">
+        ${metric('RSI (14)', d.rsi == null ? '—' : d.rsi.toFixed(1))}
+        ${metric('20 avg', mktMoney(d.sma20, d.currency))}
+        ${metric('50 avg', d.sma50 == null ? '—' : mktMoney(d.sma50, d.currency))}
+        ${metric('Trend', d.trend === 'up' ? 'Up' : d.trend === 'down' ? 'Down' : 'Sideways')}
+        ${metric('Support', mktMoney(d.support, d.currency))}
+        ${metric('Resistance', mktMoney(d.resistance, d.currency))}
+      </div>
+      <div class="mini-card">
+        <div class="kv"><span class="k">Position size (study)</span>${esc(marketSizing(d))}</div>
+      </div>
+    </div>
+    <div class="row wrap" style="margin-top:10px">
+      <button class="btn" data-action="market-news">📈 News dekho</button>
+      <button class="btn" data-action="market-ask">🧠 Jarvis se poocho</button>
+    </div>
+    <p class="muted small" style="margin-bottom:0">⚠️ ${esc(d.disclaimer || '')}</p>
+  </div>`;
+  }
+
+  async function analyzeMarket(symbol, interval) {
+    symbol = String(symbol || '').trim().toUpperCase();
+    if (!symbol) { toast('Symbol likho'); return; }
+    const btn = $('#mktAnalyzeBtn');
+    const box = $('#mktResult');
+    btn.disabled = true;
+    box.innerHTML = '<div class="panel"><div class="empty">Market data aa raha hai…</div></div>';
+    try {
+      const d = await api('/api/market?symbol=' + encodeURIComponent(symbol) + '&interval=' + encodeURIComponent(interval || '1d'));
+      lastMarket = d;
+      renderMarket(d);
+    } catch (e) {
+      lastMarket = null;
+      box.innerHTML = `<div class="panel"><p class="warn">${esc(e.message || 'Market data nahi mila')}</p><p class="muted small">Symbol check karo. NSE stock ke liye <code>.NS</code> lagao (jaise <code>RELIANCE.NS</code>), index ke liye <code>^</code> (jaise <code>^NSEI</code>), crypto ke liye <code>-USD</code> (jaise <code>BTC-USD</code>).</p></div>`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
   function renderLeads() {
     const stats = $('#leadStats');
     const list = $('#leadList');
@@ -654,6 +774,12 @@
       searchTrends(trendChip.dataset.trend, $('#trendCity').value);
       return;
     }
+    const mktChip = e.target.closest('[data-market]');
+    if (mktChip) {
+      $('#mktSymbol').value = mktChip.dataset.market;
+      analyzeMarket(mktChip.dataset.market, $('#mktInterval').value);
+      return;
+    }
     const act = e.target.closest('[data-action]');
     if (!act) return;
     const action = act.dataset.action;
@@ -683,6 +809,22 @@
         S.library = S.library.filter((x) => x.id !== id);
         save(); renderLibrary();
         break;
+      case 'market-news': {
+        if (!lastMarket) break;
+        const q = (lastMarket.name || lastMarket.symbol) + ' news';
+        $('#trendQ').value = q;
+        showTab('trends');
+        searchTrends(q, '');
+        break;
+      }
+      case 'market-ask': {
+        if (!lastMarket) break;
+        const m = lastMarket;
+        const prompt = `${m.name || m.symbol} (${m.symbol}) ka study analysis: price ${mktMoney(m.price, m.currency)}, RSI ${m.rsi != null ? m.rsi.toFixed(1) : 'NA'}, trend ${m.trend}, signal ${m.signal}. Kya abhi trade karna theek lag raha hai ya wait karna chahiye? Simple Hinglish mein samjhao. Sirf educational view do, investment advice nahi.`;
+        showTab('jarvis');
+        sendChat(prompt);
+        break;
+      }
       case 'trend-use': {
         const topic = act.dataset.topic || '';
         $('#stTopic').value = topic;
@@ -768,6 +910,15 @@
       const form = $('#chatForm');
       if (form.requestSubmit) form.requestSubmit();
       else form.dispatchEvent(new Event('submit', { cancelable: true }));
+    });
+
+    $('#mktForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      analyzeMarket($('#mktSymbol').value, $('#mktInterval').value);
+    });
+    ['#mktCapital', '#mktRisk'].forEach((sel) => {
+      const el = $(sel);
+      if (el) el.addEventListener('input', () => { if (lastMarket) renderMarket(lastMarket); });
     });
 
     $('#genBtn').addEventListener('click', runGenerate);

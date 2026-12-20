@@ -462,6 +462,157 @@ async function handleTrends(req, res, url) {
   });
 }
 
+/* ----------------------------- Market analysis ----------------------------- */
+
+const MARKET_CACHE = new Map();
+const MARKET_TIMEFRAMES = {
+  '15m': { range: '5d', interval: '15m', label: '15 min' },
+  '1h': { range: '3mo', interval: '1h', label: '1 hour' },
+  '1d': { range: '6mo', interval: '1d', label: '1 day' }
+};
+
+function sma(arr, period) {
+  if (!Array.isArray(arr) || arr.length < period) return null;
+  let sum = 0;
+  for (let i = arr.length - period; i < arr.length; i++) sum += arr[i];
+  return sum / period;
+}
+
+function rsi14(closes, period = 14) {
+  if (!Array.isArray(closes) || closes.length < period + 1) return null;
+  let gain = 0, loss = 0;
+  for (let i = 1; i <= period; i++) {
+    const d = closes[i] - closes[i - 1];
+    if (d >= 0) gain += d; else loss -= d;
+  }
+  let ag = gain / period, al = loss / period;
+  for (let i = period + 1; i < closes.length; i++) {
+    const d = closes[i] - closes[i - 1];
+    ag = (ag * (period - 1) + (d > 0 ? d : 0)) / period;
+    al = (al * (period - 1) + (d < 0 ? -d : 0)) / period;
+  }
+  if (al === 0) return 100;
+  return 100 - 100 / (1 + ag / al);
+}
+
+async function handleMarket(req, res, url) {
+  const symbol = (url.searchParams.get('symbol') || 'BTC-USD').trim().toUpperCase();
+  if (!/^[A-Z0-9.\-=^]{1,20}$/.test(symbol)) {
+    return sendJson(res, 400, { error: 'Symbol galat hai. Example: RELIANCE.NS, ^NSEI, BTC-USD' });
+  }
+  const tfKey = (url.searchParams.get('interval') || '1d').toLowerCase();
+  const tf = MARKET_TIMEFRAMES[tfKey];
+  if (!tf) return sendJson(res, 400, { error: 'Interval galat hai. Use 15m, 1h or 1d' });
+
+  const cacheKey = symbol + '|' + tfKey;
+  const hit = MARKET_CACHE.get(cacheKey);
+  if (hit && Date.now() - hit.t < 45000) return sendJson(res, 200, hit.data);
+
+  let data;
+  try {
+    const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${tf.range}&interval=${tf.interval}&includePrePost=false`;
+    const r = await fetchWithTimeout(yUrl, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) EstateJarvis', Accept: 'application/json' }
+    }, 10000);
+    data = await r.json().catch(() => ({}));
+    const chartErr = data && data.chart && data.chart.error;
+    if (!r.ok || chartErr) {
+      return sendJson(res, 404, { error: (chartErr && chartErr.description) || 'Symbol ka data nahi mila' });
+    }
+  } catch (e) {
+    return sendJson(res, 502, { error: 'Market data source se connect nahi hua. Thodi der baad try karo.' });
+  }
+
+  const result = data && data.chart && data.chart.result && data.chart.result[0];
+  if (!result) return sendJson(res, 404, { error: 'Symbol ka data nahi mila' });
+  const meta = result.meta || {};
+  const ts = result.timestamp || [];
+  const q = (result.indicators && result.indicators.quote && result.indicators.quote[0]) || {};
+  const closes = [], highs = [], lows = [];
+  for (let i = 0; i < ts.length; i++) {
+    const c = q.close ? q.close[i] : null;
+    if (typeof c !== 'number' || !isFinite(c)) continue;
+    closes.push(c);
+    highs.push(typeof (q.high && q.high[i]) === 'number' && isFinite(q.high[i]) ? q.high[i] : c);
+    lows.push(typeof (q.low && q.low[i]) === 'number' && isFinite(q.low[i]) ? q.low[i] : c);
+  }
+  if (closes.length < 20) {
+    return sendJson(res, 422, { error: 'Is symbol/timeframe ka data kam hai. Doosra timeframe try karo.' });
+  }
+
+  const last = closes[closes.length - 1];
+  const price = typeof meta.regularMarketPrice === 'number' && isFinite(meta.regularMarketPrice) ? meta.regularMarketPrice : last;
+  const prev = closes[closes.length - 2];
+  const changePct = typeof meta.regularMarketChangePercent === 'number' && isFinite(meta.regularMarketChangePercent)
+    ? meta.regularMarketChangePercent
+    : (prev ? ((price - prev) / prev) * 100 : 0);
+  const s20 = sma(closes, 20);
+  const s50 = sma(closes, 50);
+  const rsi = rsi14(closes, 14);
+  const resistance = Math.max(...highs.slice(-20));
+  const support = Math.min(...lows.slice(-20));
+  const currency = meta.currency || '';
+  const name = meta.shortName || meta.longName || meta.symbol || symbol;
+  const exchange = meta.fullExchangeName || meta.exchangeName || '';
+
+  let trend = 'sideways';
+  if (price > s20 && (s50 == null || s20 > s50)) trend = 'up';
+  else if (price < s20 && (s50 == null || s20 < s50)) trend = 'down';
+
+  let score = 0;
+  score += price >= s20 ? 1 : -1;
+  if (s50 != null) score += s20 >= s50 ? 1 : -1;
+  if (rsi != null) {
+    if (rsi >= 70) score -= 1;
+    else if (rsi <= 30) score += 1;
+    else if (rsi > 55) score += 1;
+    else if (rsi < 45) score -= 1;
+  }
+  const signal = score >= 2 ? 'long' : score <= -2 ? 'short' : 'wait';
+  const signalText = signal === 'long'
+    ? 'Setup buy-side lag raha hai. Faisla aapka — chhote size se shuru karo aur stop loss zaroor lagao.'
+    : signal === 'short'
+      ? 'Setup sell/avoid lag raha hai. Abhi naya buy risky ho sakta hai.'
+      : 'Abhi clear setup nahi hai. Wait karna behtar ho sakta hai.';
+
+  const f = (n) => Number(n).toLocaleString('en-IN', { maximumFractionDigits: Math.abs(n) >= 1 ? 2 : 4 });
+  const sym = currency === 'INR' ? '₹' : currency === 'USD' ? '$' : (currency ? currency + ' ' : '');
+  const p = (n) => sym + f(n);
+
+  const reasons = [];
+  reasons.push(`Price ${p(price)} hai, 20-candle average ${p(s20)} se ${price >= s20 ? 'upar' : 'neeche'} hai.`);
+  if (s50 != null) {
+    reasons.push(`20 average ${p(s20)} hai, 50 average ${p(s50)} se ${s20 >= s50 ? 'upar' : 'neeche'} hai. Trend ${trend === 'up' ? 'up' : trend === 'down' ? 'down' : 'sideways'} lag raha hai.`);
+  }
+  if (rsi != null) {
+    let line;
+    if (rsi >= 70) line = `RSI ${rsi.toFixed(1)} hai — zaada kharida ja chuka (overbought). Naya buy risky ho sakta hai.`;
+    else if (rsi <= 30) line = `RSI ${rsi.toFixed(1)} hai — zaada becha ja chuka (oversold). Rebound ho sakta hai, par pakka nahi.`;
+    else if (rsi > 55) line = `RSI ${rsi.toFixed(1)} hai — momentum up side par hai.`;
+    else if (rsi < 45) line = `RSI ${rsi.toFixed(1)} hai — momentum weak hai.`;
+    else line = `RSI ${rsi.toFixed(1)} hai — neutral zone.`;
+    reasons.push(line);
+  }
+  reasons.push(`Pichle 20 candles ka support ${p(support)} aur resistance ${p(resistance)} hai.`);
+
+  const stopLoss = support < price ? support : null;
+  const out = {
+    symbol: meta.symbol || symbol,
+    name, exchange, currency, interval: tfKey, intervalLabel: tf.label,
+    price, changePct, trend, score, signal, signalText,
+    rsi: rsi == null ? null : Number(rsi.toFixed(1)),
+    sma20: s20, sma50: s50,
+    support, resistance, stopLoss,
+    reasons,
+    spark: closes.slice(-40),
+    disclaimer: 'Ye sirf technical study hai, investment advice nahi. Past data future guarantee nahi deta. Paisa dubne ka risk hai. Trade ka faisla aapka.',
+    updatedAt: new Date().toISOString()
+  };
+  MARKET_CACHE.set(cacheKey, { t: Date.now(), data: out });
+  if (MARKET_CACHE.size > 60) MARKET_CACHE.clear();
+  return sendJson(res, 200, out);
+}
+
 /* ----------------------------- HTTP server ----------------------------- */
 
 function serveStatic(req, res, pathname) {
@@ -519,6 +670,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/chat' && req.method === 'POST') return await handleChat(req, res);
     if (pathname === '/api/llm/generate' && req.method === 'POST') return await handleGenerate(req, res);
     if (pathname === '/api/trends' && req.method === 'GET') return await handleTrends(req, res, url);
+    if (pathname === '/api/market' && req.method === 'GET') return await handleMarket(req, res, url);
 
     if (pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'Unknown API route' });
 
@@ -540,4 +692,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { server, parseRss, extractJson, demoGenerate, demoChat };
+module.exports = { server, parseRss, extractJson, demoGenerate, demoChat, sma, rsi14 };
