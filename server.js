@@ -543,9 +543,26 @@ const WEB_HEADERS = {
 function cleanSearchQuery(q) {
   return String(q || '')
     .replace(/[?!.,;:"'()]/g, ' ')
-    .replace(/\b(who|what|when|where|why|how|is|are|was|were|the|a|an|of|in|on|for|to|right|now|today|current|currently|latest|kya|kaun|kisne|kab|kaha|kahan|hai|hain|ka|ki|ke|me|mein|ko|se|batao|bata|please|mujhe)\b/gi, ' ')
+    .replace(/\b(who|what|when|where|why|how|is|are|was|were|the|a|an|of|in|on|for|to|right|now|today|current|currently|latest|kya|kaun|kisne|kab|kaha|kahan|hai|hain|ka|ki|ke|me|mein|ko|se|batao|bata|please|mujhe|kaise|karna|karne|karu|kare|chahiye|liye|milega|mile|wala|wale|wali|walon|kitna|kitne|kitni|hota|hoti|hoga|hogi|kuch|aur|ek|ye|yeh|iska|iski|iske|apna|apne|detail|details|jankari|jaankari|baare|bare|walo)\b/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+// Words that never make a search result relevant (filler words from questions).
+const QUERY_STOP = new Set(['the', 'and', 'for', 'with', 'from', 'that', 'this', 'what', 'when', 'where', 'which', 'who', 'how', 'why', 'are', 'was', 'were', 'will', 'can', 'does', 'did', 'not', 'you', 'your', 'about', 'india', 'latest', 'today', 'current', 'currently', 'news', '2025', '2026', '2027', 'new', 'near', 'best', 'top', 'more', 'full', 'list', 'all']);
+
+function queryTerms(q) {
+  return [...new Set(String(cleanSearchQuery(q) || '').toLowerCase().replace(/[^a-z0-9\u0900-\u097f\s]/g, ' ').split(/\s+/).filter((w) => w.length > 1 && !QUERY_STOP.has(w)))];
+}
+
+// Drop results that do not share enough words with the question (stops junk like "India" or "Jerry Garcia").
+function isRelevant(q, title, snippet) {
+  const terms = queryTerms(q);
+  if (!terms.length) return true;
+  const hay = `${title || ''} ${snippet || ''}`.toLowerCase();
+  const hits = terms.filter((t) => hay.includes(t)).length;
+  const need = Math.min(terms.length, terms.length <= 2 ? terms.length : Math.max(2, Math.ceil(terms.length * 0.4)));
+  return hits >= need;
 }
 
 const WIKI_CACHE = new Map();
@@ -613,6 +630,16 @@ async function ddgAbstract(query) {
   }
 }
 
+async function bingNews(query, limit = 8) {
+  try {
+    const r = await fetchWithTimeout(`https://www.bing.com/news/search?q=${encodeURIComponent(query)}&format=RSS`, { headers: WEB_HEADERS }, 7000);
+    if (!r.ok) return [];
+    return parseRss(await r.text(), limit);
+  } catch (e) {
+    return [];
+  }
+}
+
 async function webSearch(query) {
   const q = String(query || '').replace(/\s+/g, ' ').trim().slice(0, 300);
   const out = { query: q, results: [], wiki: null, news: [], mode: 'offline' };
@@ -621,24 +648,39 @@ async function webSearch(query) {
   const hit = WEB_CACHE.get(cacheKey);
   if (hit && Date.now() - hit.t < 10 * 60 * 1000) return hit.data;
   const fetchNews = (term) => fetchWithTimeout(`https://news.google.com/rss/search?q=${encodeURIComponent(term)}&hl=en-IN&gl=IN&ceid=IN:en`, { headers: WEB_HEADERS }, 7000)
-    .then((r) => (r.ok ? r.text() : '')).then((xml) => parseRss(xml, 6)).catch(() => []);
+    .then((r) => (r.ok ? r.text() : '')).then((xml) => parseRss(xml, 8)).catch(() => []);
   const newsQuery = /\b(price|rate|news|today|current|latest|202[5-9])\b/i.test(q) ? q : `${q} India`;
-  const [wiki, news, ddg] = await Promise.all([wikiLookup(q), fetchNews(newsQuery), ddgAbstract(q)]);
-  out.wiki = (wiki && wiki.main) || null;
-  const extra = ((wiki && wiki.hits) || []).filter((h) => !out.wiki || h.title !== out.wiki.title).slice(0, 3);
-  if (ddg) extra.push(ddg);
-  out.results = extra;
-  out.news = (news || []).filter((r) => r.title).slice(0, 6);
+  const [wiki, gnews, bnews, ddg] = await Promise.all([wikiLookup(q), fetchNews(newsQuery), bingNews(q, 8), ddgAbstract(q)]);
+  const collect = (wikiData, gList, bList, ddgData) => {
+    let wikiMain = (wikiData && wikiData.main) || null;
+    if (wikiMain && !isRelevant(q, wikiMain.title, wikiMain.extract)) wikiMain = null;
+    const extra = ((wikiData && wikiData.hits) || [])
+      .filter((h) => isRelevant(q, h.title, h.snippet) && (!wikiMain || h.title !== wikiMain.title))
+      .slice(0, 3);
+    if (ddgData && isRelevant(q, ddgData.title, ddgData.snippet)) extra.push(ddgData);
+    const seen = new Set();
+    const news = [...(gList || []), ...(bList || [])].filter((r) => {
+      if (!r || !r.title) return false;
+      const k = String(r.title).toLowerCase().replace(/\s+/g, ' ').slice(0, 70);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return isRelevant(q, r.title, r.snippet);
+    }).slice(0, 8);
+    return { wiki: wikiMain, results: extra, news };
+  };
+  const first = collect(wiki, gnews, bnews, ddg);
+  out.wiki = first.wiki;
+  out.results = first.results;
+  out.news = first.news;
   if (!out.wiki && !out.results.length && !out.news.length) {
     // Simpler fallback query for long questions like "2BHK average price in Rishikesh".
-    const core = cleanSearchQuery(q).replace(/\b(average|price|prices|rate|rates|cost|best|top|cheapest|1bhk|2bhk|3bhk|4bhk|bhk|flat|flats|apartment|apartments|property|properties)\b/gi, ' ').replace(/\s+/g, ' ').trim();
-    if (core) {
-      const [fw, fn] = await Promise.all([wikiLookup(core), fetchNews(`${core} property price`)]);
-      out.wiki = (fw && fw.main) || null;
-      const fextra = ((fw && fw.hits) || []).filter((h) => !out.wiki || h.title !== out.wiki.title).slice(0, 3);
-      if (ddg) fextra.push(ddg);
-      out.results = fextra;
-      out.news = (fn || []).filter((r) => r.title).slice(0, 6);
+    const core = cleanSearchQuery(q).replace(/\b(average|cheapest|apartment|apartments|1bhk|2bhk|3bhk|4bhk|bhk)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    if (core && core.toLowerCase() !== q.toLowerCase()) {
+      const [fw, fn, bn] = await Promise.all([wikiLookup(core), fetchNews(`${core} property price`), bingNews(core, 8)]);
+      const second = collect(fw, fn, bn, ddg);
+      out.wiki = second.wiki;
+      out.results = second.results;
+      out.news = second.news;
     }
   }
   out.mode = (out.results.length || out.wiki || out.news.length) ? 'live' : 'offline';
@@ -662,11 +704,11 @@ function webContextBlock(web) {
   const lines = [];
   if (web.wiki) lines.push(`Wikipedia — ${web.wiki.title}: ${web.wiki.extract} (${web.wiki.url})`);
   for (const r of web.results || []) lines.push(`${r.source || 'Web'} — ${r.title}: ${(r.snippet || '').slice(0, 400)}${r.link ? ` (${r.link})` : ''}`);
-  for (const n of web.news || []) lines.push(`News — ${n.title} (${n.source || 'News'}${n.date ? ', ' + n.date : ''}) ${n.link}`);
+  for (const n of web.news || []) lines.push(`News — ${n.title} (${n.source || 'News'}${n.date ? ', ' + n.date : ''}): ${(n.snippet || '').slice(0, 260)} ${n.link}`);
   if (!lines.length) {
     return '\n\nLIVE WEB SEARCH: The search ran but returned no results right now. Say clearly that live search gave no results, then answer from your knowledge and warn that the facts may be outdated.';
   }
-  return `\n\nLIVE WEB SEARCH RESULTS (fetched ${new Date().toISOString()} for the user's question):\n${lines.join('\n')}\nUse these results to answer accurately. Mention the source name and link for facts you take from them. If the results do not answer the question, say so instead of guessing.`;
+  return `\n\nLIVE WEB SEARCH RESULTS (fetched ${new Date().toISOString()} for the user's question):\n${lines.join('\n')}\nUse these results to answer accurately and in detail. Mention the source name and link for facts you take from them. If the results cover only part of the question, combine them with your own knowledge and say which part comes from live search and which is general knowledge.`;
 }
 
 async function handleChat(req, res) {
@@ -752,10 +794,17 @@ function parseRss(xml, limit = 12) {
     };
     const title = pick('title');
     if (!title) continue;
+    let link = pick('link');
+    if (/bing\.com\/news\/apiclick/i.test(link)) {
+      try {
+        const real = new URL(link).searchParams.get('url');
+        if (real) link = decodeURIComponent(real);
+      } catch (e) { /* keep original link */ }
+    }
     out.push({
       title,
-      link: pick('link'),
-      source: pick('source') || 'Web',
+      link,
+      source: pick('News:Source') || pick('source') || 'Web',
       snippet: pick('description'),
       date: pick('pubDate')
     });
