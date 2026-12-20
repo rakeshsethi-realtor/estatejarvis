@@ -27,6 +27,7 @@ A mobile-first web app (PWA) that works like a "Jarvis" for a real estate creato
 The app works without any key in **Demo mode** (useful template answers). For real AI answers, add a key in **Settings → AI connection**:
 
 - **OpenAI-compatible**: OpenAI, OpenRouter, Groq, Together, etc. Set Base URL (e.g. `https://api.openai.com/v1` or `https://openrouter.ai/api/v1`) and Model (e.g. `gpt-4o-mini`).
+- **MegaSeek**: free OpenAI-compatible service (100M tokens/day, model `deepseek-v4.1-flash`). Provider `MegaSeek`, key from megaseek.dev/dashboard, leave Base URL and Model empty to use the defaults (`https://api.megaseek.dev/v1`).
 - **Google Gemini**: provider `Gemini`, free key from Google AI Studio (aistudio.google.com/apikey). Leave Model empty to use the default `gemini-3.8-flash`.
 
 The key is stored only in your browser (localStorage) and sent to your own server, which calls the provider. You can also put the key in server env variables instead (`LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_PROVIDER`) — see `.env.example`.

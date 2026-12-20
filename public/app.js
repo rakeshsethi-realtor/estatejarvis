@@ -679,13 +679,17 @@
     };
     const provider = $('#aiProvider').value;
     let model = $('#aiModel').value.trim();
-    if (provider === 'gemini' && /^gpt-/i.test(model)) model = 'gemini-3.8-flash';
+    let baseUrl = $('#aiBase').value.trim();
+    if (provider === 'gemini' && /^gpt-|^deepseek-/i.test(model)) model = 'gemini-3.8-flash';
     if (provider !== 'gemini' && /^gemini-/i.test(model)) model = '';
+    if (provider === 'megaseek' && (!baseUrl || /openai\.com|openrouter/i.test(baseUrl))) baseUrl = 'https://api.megaseek.dev/v1';
+    if (provider === 'megaseek' && /\.megaseek\.dev/i.test($('#aiBase').value) && !model) model = 'deepseek-v4.1-flash';
     $('#aiModel').value = model;
+    $('#aiBase').value = baseUrl;
     S.settings = {
       provider,
       apiKey: $('#aiKey').value.trim(),
-      baseUrl: $('#aiBase').value.trim(),
+      baseUrl,
       model
     };
     save();

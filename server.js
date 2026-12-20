@@ -65,12 +65,20 @@ async function fetchWithTimeout(url, options = {}, ms = 45000) {
 
 /* ----------------------------- AI provider layer ----------------------------- */
 
+const PROVIDER_DEFAULTS = {
+  openai: { baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+  megaseek: { baseUrl: 'https://api.megaseek.dev/v1', model: 'deepseek-v4.1-flash' },
+  gemini: { baseUrl: '', model: 'gemini-3.8-flash' }
+};
+
 function resolveSettings(settings = {}) {
+  const provider = String(settings.provider || process.env.LLM_PROVIDER || 'openai').toLowerCase();
+  const def = PROVIDER_DEFAULTS[provider] || PROVIDER_DEFAULTS.openai;
   return {
-    provider: String(settings.provider || process.env.LLM_PROVIDER || 'openai').toLowerCase(),
+    provider,
     apiKey: settings.apiKey || process.env.LLM_API_KEY || '',
-    baseUrl: (settings.baseUrl || process.env.LLM_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, ''),
-    model: settings.model || process.env.LLM_MODEL || ''
+    baseUrl: (settings.baseUrl || process.env.LLM_BASE_URL || def.baseUrl).replace(/\/+$/, ''),
+    model: settings.model || process.env.LLM_MODEL || def.model || ''
   };
 }
 
@@ -83,7 +91,7 @@ async function callLLM(system, messages, settings) {
   if (!cfg.apiKey) return null;
 
   if (cfg.provider === 'gemini') {
-    const model = cfg.model || process.env.LLM_MODEL || 'gemini-3.8-flash';
+    const model = cfg.model || 'gemini-3.8-flash';
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
     const body = {
       systemInstruction: { parts: [{ text: system }] },
@@ -107,7 +115,7 @@ async function callLLM(system, messages, settings) {
     return parts.map((p) => p.text || '').join('').trim() || null;
   }
 
-  const model = cfg.model || process.env.LLM_MODEL || 'gpt-4o-mini';
+  const model = cfg.model || 'gpt-4o-mini';
   const r = await fetchWithTimeout(`${cfg.baseUrl}/chat/completions`, {
     method: 'POST',
     headers: {
