@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070b14">
+  <meta name="description" content="EstateJarvis — AI real estate assistant and social media manager">
+  <title>EstateJarvis</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/styles.css?v=4">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="orb" aria-hidden="true"></span>
+    <div><strong>EstateJarvis</strong><small id="brandSub">Real Estate AI + Social Manager</small></div>
+  </div>
+  <div class="top-actions">
+    <span id="aiChip" class="chip demo">Demo mode</span>
+    <button id="installBtn" class="icon-btn hidden" title="Install app" aria-label="Install app">⬇</button>
+    <button class="icon-btn" data-tab="settings" title="Settings" aria-label="Settings">⚙</button>
+  </div>
+</header>
+
+<main id="main">
+  <!-- JARVIS -->
+  <section id="tab-jarvis" class="tab active">
+    <div id="chatLog" class="chat-log"></div>
+    <div class="quick-chips" id="quickChips">
+      <button class="pill-btn" data-quick="Aaj ke liye 5 viral reel hooks do mere real estate niche ke liye">5 viral reel hooks</button>
+      <button class="pill-btn" data-quick="2BHK property ke liye ek Instagram post caption likho">Instagram post caption</button>
+      <button class="pill-btn" data-quick="Ek naya property lead aaya hai. Uske liye WhatsApp follow-up message likho">Lead follow-up</button>
+      <button class="pill-btn" data-quick="Is hafte ka content plan banao — reels, shorts aur YouTube video">Weekly content plan</button>
+      <button class="pill-btn" data-quick="Social media se monetization kaise start karun? Step by step batao">Monetization plan</button>
+      <button class="pill-btn" data-quick="Mere YouTube channel ke liye 5 video titles aur viral hook do">YouTube titles</button>
+    </div>
+    <form id="chatForm" class="chat-bar">
+      <button type="button" id="micBtn" class="icon-btn" title="Voice input" aria-label="Voice input">🎤</button>
+      <input id="chatInput" autocomplete="off" enterkeyhint="send" placeholder="Ask Jarvis… e.g. aaj ke liye 3 reel ideas do">
+      <button class="send-btn" type="submit" aria-label="Send">➤</button>
+    </form>
+  </section>
+
+  <!-- STUDIO -->
+  <section id="tab-studio" class="tab">
+    <div class="subtabs">
+      <button class="subtab active" data-subtab="create">✨ Create</button>
+      <button class="subtab" data-subtab="library">🗂 Planner</button>
+    </div>
+    <div id="sub-create">
+      <div class="panel">
+        <h3>Content Studio</h3>
+        <label>What do you need?
+          <select id="stType">
+            <option value="post">Instagram / Facebook post + caption</option>
+            <option value="hooks">10 viral hooks</option>
+            <option value="reel">Reel / Shorts video script</option>
+            <option value="youtube">YouTube video plan</option>
+            <option value="listing">Property listing promotion</option>
+            <option value="hashtags">Hashtag set</option>
+            <option value="followup">Lead follow-up message</option>
+            <option value="reply">Comment / DM reply</option>
+            <option value="ideas">7-day content plan</option>
+          </select>
+        </label>
+        <div class="grid2">
+          <label>Platform
+            <select id="stPlatform">
+              <option>Instagram</option>
+              <option>YouTube</option>
+              <option>Facebook</option>
+              <option>LinkedIn</option>
+              <option>WhatsApp</option>
+            </select>
+          </label>
+          <label>Language
+            <select id="stLang">
+              <option>Hinglish</option>
+              <option>Hindi</option>
+              <option>English</option>
+            </select>
+          </label>
+        </div>
+        <label>Topic / Property
+          <input id="stTopic" placeholder="e.g. 2BHK flats in Noida Extension">
+        </label>
+        <label>Details (price, location, audience, USP…)
+          <textarea id="stDetails" rows="3" placeholder="e.g. ₹45 lakh, 5 min from metro, ready to move, 2BHK & 3BHK"></textarea>
+        </label>
+        <button id="genBtn" class="btn primary block">⚡ Generate with Jarvis</button>
+      </div>
+      <div id="studioResult" class="panel"></div>
+    </div>
+    <div id="sub-library" class="hidden">
+      <div class="panel">
+        <h3>Content Planner</h3>
+        <p class="muted">Every post moves through: Idea → Draft → Scheduled → Posted. Scheduled items remind you when it is time to post.</p>
+        <div class="row">
+          <input id="quickIdea" placeholder="Quick idea… e.g. Reel: 3 mistakes buyers make">
+          <button id="addIdeaBtn" class="btn">+ Add idea</button>
+        </div>
+      </div>
+      <div id="libraryList"></div>
+    </div>
+  </section>
+
+  <!-- TRENDS -->
+  <section id="tab-trends" class="tab">
+    <div class="panel">
+      <h3>Trend Radar</h3>
+      <p class="muted">Live news and trending topics in your niche. Tap any story to turn it into a post or video.</p>
+      <form id="trendForm" class="row wrap">
+        <input id="trendQ" placeholder="Keyword… e.g. real estate India" value="real estate India">
+        <input id="trendCity" placeholder="City (optional)">
+        <button class="btn primary" type="submit">🔎 Search trends</button>
+      </form>
+      <div class="quick-chips" id="trendChips">
+        <button class="pill-btn" data-trend="real estate India">Real estate India</button>
+        <button class="pill-btn" data-trend="property market">Property market</button>
+        <button class="pill-btn" data-trend="home loan interest rate">Home loan rates</button>
+        <button class="pill-btn" data-trend="real estate investment tips">Investment tips</button>
+        <button class="pill-btn" data-trend="rental income property">Rental income</button>
+        <button class="pill-btn" data-trend="real estate reels viral">Reels ideas</button>
+      </div>
+    </div>
+    <div id="trendList"></div>
+  </section>
+
+  <!-- LEADS -->
+  <section id="tab-leads" class="tab">
+    <div class="panel">
+      <h3>Lead Desk</h3>
+      <p class="muted">Store every enquiry. Jarvis writes the follow-up message for you.</p>
+      <form id="leadForm" class="grid2">
+        <label>Name <input id="ldName" required placeholder="Buyer name"></label>
+        <label>Phone / WhatsApp <input id="ldPhone" placeholder="+91…"></label>
+        <label>Requirement <input id="ldReq" placeholder="2BHK in Sector 150, ready to move"></label>
+        <label>Budget <input id="ldBudget" placeholder="₹45–55 lakh"></label>
+        <label>Source
+          <select id="ldSource">
+            <option>Instagram</option>
+            <option>YouTube</option>
+            <option>WhatsApp</option>
+            <option>Reference</option>
+            <option>Walk-in</option>
+            <option>Other</option>
+          </select>
+        </label>
+        <label>Notes <input id="ldNotes" placeholder="Any detail…"></label>
+        <button class="btn primary" type="submit">+ Add lead</button>
+      </form>
+    </div>
+    <div id="leadStats" class="stats"></div>
+    <div id="leadList"></div>
+  </section>
+
+  <!-- MONEY -->
+  <section id="tab-money" class="tab">
+    <div id="moneySummary" class="stats"></div>
+    <div class="panel">
+      <h3>Add income</h3>
+      <form id="revForm" class="grid2">
+        <label>Source
+          <select id="rvSource">
+            <option>Property commission</option>
+            <option>YouTube AdSense</option>
+            <option>Affiliate</option>
+            <option>Sponsored post</option>
+            <option>Paid property promotion</option>
+            <option>Consultation</option>
+            <option>Digital product</option>
+            <option>Other</option>
+          </select>
+        </label>
+        <label>Amount (₹) <input id="rvAmount" type="number" min="1" placeholder="5000"></label>
+        <label>Date <input id="rvDate" type="date"></label>
+        <label>Note <input id="rvNote" placeholder="e.g. 2BHK deal, Sector 150"></label>
+        <button class="btn primary" type="submit">+ Add income</button>
+      </form>
+    </div>
+    <div class="panel">
+      <h3>Monetization checklist</h3>
+      <div id="checkList"></div>
+    </div>
+    <div id="revList"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" class="tab">
+    <div class="panel">
+      <h3>Your profile (Jarvis uses this)</h3>
+      <div class="grid2">
+        <label>Your name <input id="pfName" placeholder="Rakesh"></label>
+        <label>Brand / channel name <input id="pfBrand" placeholder="e.g. Rakesh Properties"></label>
+        <label>City <input id="pfCity" placeholder="e.g. Noida"></label>
+        <label>Niche <input id="pfNiche" placeholder="Real Estate"></label>
+        <label>Content language
+          <select id="pfLang">
+            <option>Hinglish</option>
+            <option>Hindi</option>
+            <option>English</option>
+          </select>
+        </label>
+        <label>Platforms <input id="pfPlatforms" placeholder="Instagram, YouTube"></label>
+        <label>Monthly income goal (₹) <input id="pfGoal" type="number" min="0"></label>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>AI connection</h3>
+      <p class="muted">Add an API key to switch from template mode to real AI. Your key is stored only on this device and sent to your own server, which calls the AI provider.</p>
+      <label>Provider
+        <select id="aiProvider">
+          <option value="openai">OpenAI-compatible (OpenAI, OpenRouter, Groq, etc.)</option>
+          <option value="gemini">Google Gemini</option>
+        </select>
+      </label>
+      <label>API key <input id="aiKey" type="password" placeholder="sk-… or AIza…" autocomplete="off"></label>
+      <div class="grid2">
+        <label>Base URL (OpenAI-compatible) <input id="aiBase" placeholder="https://api.openai.com/v1"></label>
+        <label>Model <input id="aiModel" placeholder="gpt-4o-mini / gemini-2.0-flash"></label>
+      </div>
+      <div class="row wrap">
+        <button id="saveSettingsBtn" class="btn primary">Save settings</button>
+        <button id="testAiBtn" class="btn">Test AI connection</button>
+      </div>
+      <p class="muted small">Server env variables <code>LLM_API_KEY</code>, <code>LLM_BASE_URL</code>, <code>LLM_MODEL</code>, <code>LLM_PROVIDER</code> also work. You can get keys from OpenAI, Google AI Studio, OpenRouter or Groq.</p>
+    </div>
+    <div class="panel">
+      <h3>Backup &amp; device</h3>
+      <div class="row wrap">
+        <button id="exportBtn" class="btn">⬇ Export data</button>
+        <label class="btn file-btn">⬆ Import data<input id="importFile" type="file" accept="application/json" hidden></label>
+        <button id="installBtn2" class="btn">📲 Install on phone</button>
+        <button id="resetBtn" class="btn danger">Reset all data</button>
+      </div>
+      <p class="muted small">All data (leads, planner, income) stays in this browser. Export a backup regularly.</p>
+    </div>
+  </section>
+</main>
+
+<nav class="nav">
+  <button class="nav-btn active" data-tab="jarvis"><span>🧠</span>Jarvis</button>
+  <button class="nav-btn" data-tab="studio"><span>✨</span>Studio</button>
+  <button class="nav-btn" data-tab="trends"><span>📈</span>Trends</button>
+  <button class="nav-btn" data-tab="leads"><span>🤝</span>Leads</button>
+  <button class="nav-btn" data-tab="money"><span>💰</span>Money</button>
+</nav>
+
+<div id="toast" class="toast hidden"></div>
+<script src="/app.js?v=4"></script>
+</body>
+</html>

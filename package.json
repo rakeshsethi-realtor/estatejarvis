@@ -1,0 +1,16 @@
+{
+  "name": "estatejarvis",
+  "version": "1.0.0",
+  "private": true,
+  "description": "EstateJarvis — AI real estate assistant and social media manager (PWA)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "icons": "node scripts/make-icons.js",
+    "check": "node --check server.js && node --check public/app.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

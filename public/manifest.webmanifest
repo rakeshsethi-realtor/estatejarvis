@@ -1,0 +1,16 @@
+{
+  "name": "EstateJarvis — Real Estate AI + Social Manager",
+  "short_name": "EstateJarvis",
+  "description": "AI assistant for real estate: content studio, trend radar, planner, leads and income tracker.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070b14",
+  "theme_color": "#070b14",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

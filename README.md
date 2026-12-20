@@ -1,0 +1,70 @@
+# EstateJarvis — Real Estate AI + Social Media Manager
+
+A mobile-first web app (PWA) that works like a "Jarvis" for a real estate creator/agent in India. It runs on your own Node.js server, installs on a phone from the browser, and keeps your data on your device.
+
+## What it does
+
+| Tab | What you get |
+|---|---|
+| 🧠 Jarvis | Chat assistant for real estate business, content and monetization. Voice input supported. |
+| ✨ Studio | Generates Instagram/Facebook posts + captions, 10 viral hooks, Reel/Shorts scripts (scene by scene), YouTube video plans (titles, outline, description, tags), property listing promotions, hashtag sets, lead follow-up messages, comment/DM replies and 7-day content plans. Includes a **Planner** (Idea → Draft → Scheduled → Posted) with due-time reminders. |
+| 📈 Trends | Live real estate news/trends (Google News RSS) by keyword and city. Tap a story to turn it into a post or video script. |
+| 🤝 Leads | Simple lead desk: name, phone, requirement, budget, source, notes, pipeline status. One tap generates a WhatsApp follow-up message and opens WhatsApp with the text. |
+| 💰 Money | Monthly and all-time income log, monthly goal progress, and a monetization checklist. |
+| ⚙ Settings | Your profile (city, niche, language, goal), AI key, data export/import backup. |
+
+## What it does NOT do (important)
+
+- **No automatic posting or auto-commenting on other people's posts.** Automating comments/likes or posting through unofficial bots breaks Instagram/YouTube rules and can get accounts banned. Instead, the app creates the content and opens your phone's native **Share** sheet (or WhatsApp) so posting takes one tap. Real auto-posting needs official APIs (Instagram Graph API / YouTube Data API) with your own app review and OAuth tokens — that is a separate integration and needs your accounts.
+- **No guaranteed virality or income.** The app helps you stay consistent, capture leads and track money. Results depend on your content and market.
+- **Video rendering** is not included: Studio gives full video scripts, shot lists, on-screen text and thumbnail text. You record/edit in your phone's editor (CapCut, InShot, YouTube Create, etc.).
+
+## AI mode
+
+The app works without any key in **Demo mode** (useful template answers). For real AI answers, add a key in **Settings → AI connection**:
+
+- **OpenAI-compatible**: OpenAI, OpenRouter, Groq, Together, etc. Set Base URL (e.g. `https://api.openai.com/v1` or `https://openrouter.ai/api/v1`) and Model (e.g. `gpt-4o-mini`).
+- **Google Gemini**: provider `Gemini`, key from Google AI Studio, model e.g. `gemini-2.0-flash`.
+
+The key is stored only in your browser (localStorage) and sent to your own server, which calls the provider. You can also put the key in server env variables instead (`LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_PROVIDER`) — see `.env.example`.
+
+## Run locally
+
+Requires Node.js 18 or newer. No npm packages needed.
+
+```bash
+node scripts/make-icons.js   # once, creates PWA icons
+node server.js               # http://127.0.0.1:3210
+```
+
+Environment variables (optional): `PORT` (default 3210), `HOST` (default 127.0.0.1), `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`.
+
+## Make it stay online 24/7 and use on phone
+
+1. Deploy this folder to any host that runs Node.js (Render, Railway, Fly.io, a VPS, etc.).
+   - Start command: `node server.js`
+   - Set env `HOST=0.0.0.0` and `PORT` to the port your host gives you (if required).
+   - HTTPS is required for PWA install and voice input. Most hosts give HTTPS automatically.
+2. Open the public URL on your phone (Chrome on Android, Safari on iPhone).
+3. Android: menu → **Install app / Add to Home screen**. iPhone: Share → **Add to Home Screen**.
+4. The app then opens full-screen like a native app. Service worker caches the app shell so it opens offline; AI, trends and posting need internet.
+
+Note: localStorage data is per browser/device. Use **Settings → Export data** to back up, and Import on another device.
+
+## API routes (for reference)
+
+- `GET /api/status` — server and AI key status
+- `POST /api/chat` — `{messages, settings, profile}` → `{reply, mode}`
+- `POST /api/llm/generate` — `{type, input, settings, profile}` → `{result, mode}`
+- `GET /api/trends?q=&city=` — live Google News RSS items
+
+## Project layout
+
+```
+server.js                 zero-dependency Node HTTP server + AI/trends API
+public/index.html         app shell
+public/styles.css         dark mobile-first theme
+public/app.js             app logic (chat, studio, planner, trends, leads, money, settings)
+public/manifest.webmanifest, sw.js, icon.svg, icon-192.png, icon-512.png
+scripts/make-icons.js     generates PNG icons
+```
