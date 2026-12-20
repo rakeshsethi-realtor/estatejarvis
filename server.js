@@ -222,6 +222,10 @@ function generatePrompt(type, input) {
       return `Write a high-converting paid social media ad (Instagram/Facebook lead ad) for ${platform}. Give a short punchy headline, primary text that stops the scroll and drives action, a short description, a clear offer, target audience, the text to put on the ad image, a CTA button label and hashtags. No fake claims or guarantees.\n${base}\nSchema: {"headline": string, "primaryText": string, "description": string, "offer": string, "audience": string, "imageText": string, "cta": string, "hashtags": string[]}`;
     case 'carousel':
       return `Create a 6-slide ${platform} carousel post on this topic. Slide 1 is the hook, slides 2-5 give one clear value point each, slide 6 is the CTA. Keep each slide heading under 8 words and body under 25 words. Also give the caption, hashtags, CTA and one design tip.\n${base}\nSchema: {"title": string, "slides": [{"heading": string, "body": string}], "caption": string, "hashtags": string[], "cta": string, "designTip": string}`;
+    case 'nextstep':
+      return `You are helping a real estate agent move a lead forward. Read the lead details and feedback history, then give a short summary of where this lead stands, the single best next step, a ready-to-send WhatsApp follow-up message, a 3-line call script and a 3-step timeline. Be honest and low-pressure. Do not invent prices or promises.\n${base}\nSchema: {"summary": string, "nextStep": string, "followUpMessage": string, "callScript": string, "timeline": string[3]}`;
+    case 'locality':
+      return `Write a client-ready locality update for ${platform} using ONLY the researched facts below. Do not invent prices, distances, approvals or statistics. Mention the source names where the facts came from, and add a line telling the client to verify prices and documents locally. Keep it short, useful and friendly in ${language}.\n${base}\nSchema: {"title": string, "clientUpdate": string, "highlights": string[], "sources": string[], "verifyNote": string}`;
     case 'post':
     default:
       return `Write a high-converting ${platform} post on this topic. Lead with a scroll-stopping first line, give value, include a clear CTA (DM / comment / link), and add 15-20 relevant hashtags. Use line breaks and emojis naturally for ${language}.\n${base}\nSchema: {"caption": string, "hashtags": string[], "cta": string, "bestTime": string, "whyItWorks": string}`;
@@ -369,6 +373,30 @@ function demoGenerate(type, input = {}) {
         cta: 'DM "GUIDE" for the free buyer checklist.',
         designTip: 'Dark background, bold white heading, one accent colour, large slide number. (Template mode — AI key daalne par topic-specific slides milengi.)'
       };
+    case 'nextstep': {
+      const statusMatch = /status:\s*([a-z ]+)/i.exec(details);
+      const hasFb = /feedback history:/i.test(details) && !/feedback history:\s*(none|kuch nahi)/i.test(details);
+      return {
+        summary: `${topic} lead ka current status: ${statusMatch ? statusMatch[1].trim() : 'update zaroori'} hai.`,
+        nextStep: hasFb
+          ? 'Feedback ke hisaab se aage badho: requirement confirm karo aur ek clear next step (options ya site visit) offer karo.'
+          : 'Pehla follow-up karo: requirement aur budget confirm karo, phir 2-3 matching options bhejo.',
+        followUpMessage: `Hi 👋 ${topic} ke liye maine aapki requirement note kar li hai. Aapke budget ke hisaab se 2-3 best options nikale hain — bhej doon?`,
+        callScript: '1. Naam leke greet karo aur pichli baat yaad dilao.\n2. Ek sawaal poochho: budget ya location me koi change?\n3. Clear next step do: "Main aaj 2 options WhatsApp par bhejta hoon, dekh kar batayein."',
+        timeline: ['Aaj: follow-up message bhejo', '2 din baad: options bhejo ya call karo', '5 din baad: site visit slot offer karo']
+      };
+    }
+    case 'locality': {
+      const sum = /summary:\s*([^\n]+)/i.exec(details);
+      const newsLines = details.split('\n').filter((x) => /^- /.test(x.trim())).slice(0, 4);
+      return {
+        title: `${topic} — locality update`,
+        clientUpdate: `🏘 ${topic} locality update\n\n${sum ? sum[1].trim() : 'Is locality ke baare me latest jaankari neeche hai.'}\n\n${newsLines.length ? 'Latest news:\n' + newsLines.join('\n') : 'Latest local news abhi nahi mili.'}\n\n📌 Prices, approvals aur documents apne level par verify karein.`,
+        highlights: [`${topic} ka overview`, 'Latest news aur updates', 'Site visit se pehle verify karein'],
+        sources: ['Wikipedia', 'Google News'],
+        verifyNote: 'Prices aur documents local authority se verify karo. (Template mode — AI key daalne par detailed client update milega.)'
+      };
+    }
     case 'post':
     default:
       return {
@@ -499,6 +527,45 @@ async function handleTrends(req, res, url) {
     mode: items.length ? 'live' : 'offline',
     fetchedAt: new Date().toISOString()
   });
+}
+
+async function handleLocality(req, res, url) {
+  const q = (url.searchParams.get('q') || '').trim();
+  if (q.length < 2) return sendJson(res, 400, { error: 'Locality ya site ka naam likho.' });
+  const out = { query: q, wiki: null, news: [], fetchedAt: new Date().toISOString() };
+  try {
+    const sUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&format=json&srlimit=1`;
+    const sr = await fetchWithTimeout(sUrl, { headers: { 'User-Agent': 'Mozilla/5.0 MARS' } }, 9000);
+    if (sr.ok) {
+      const sj = await sr.json().catch(() => ({}));
+      const hit = (((sj.query || {}).search || [])[0] || {}).title;
+      if (hit) {
+        const sumUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hit.replace(/ /g, '_'))}`;
+        const pr = await fetchWithTimeout(sumUrl, { headers: { 'User-Agent': 'Mozilla/5.0 MARS' } }, 9000);
+        if (pr.ok) {
+          const pj = await pr.json().catch(() => ({}));
+          if (pj.extract) {
+            out.wiki = {
+              title: pj.title || hit,
+              extract: pj.extract,
+              url: (pj.content_urls && pj.content_urls.desktop && pj.content_urls.desktop.page) || `https://en.wikipedia.org/wiki/${encodeURIComponent(hit.replace(/ /g, '_'))}`
+            };
+          }
+        }
+      }
+    }
+  } catch (e) {
+    console.error('Locality wiki error:', e.message);
+  }
+  try {
+    const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(q + ' (property OR real estate OR infrastructure OR development)')}&hl=en-IN&gl=IN&ceid=IN:en`;
+    const nr = await fetchWithTimeout(rssUrl, { headers: { 'User-Agent': 'Mozilla/5.0 MARS' } }, 9000);
+    if (nr.ok) out.news = parseRss(await nr.text(), 8);
+  } catch (e) {
+    console.error('Locality news error:', e.message);
+  }
+  out.mode = (out.wiki || out.news.length) ? 'live' : 'offline';
+  sendJson(res, 200, out);
 }
 
 /* ----------------------------- Market analysis ----------------------------- */
@@ -709,6 +776,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/chat' && req.method === 'POST') return await handleChat(req, res);
     if (pathname === '/api/llm/generate' && req.method === 'POST') return await handleGenerate(req, res);
     if (pathname === '/api/trends' && req.method === 'GET') return await handleTrends(req, res, url);
+    if (pathname === '/api/locality' && req.method === 'GET') return await handleLocality(req, res, url);
     if (pathname === '/api/market' && req.method === 'GET') return await handleMarket(req, res, url);
 
     if (pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'Unknown API route' });

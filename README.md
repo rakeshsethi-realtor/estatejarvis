@@ -29,6 +29,16 @@ A mobile-first web app (PWA) that works like "MARS", an AI assistant for a real 
 
 The **Voice** tab listens to your voice (browser speech recognition, Chrome/Edge/Android) and runs tasks: open tabs, generate posts / reels / ads / carousels, add leads and income step by step, read lead and income summaries, open market study, and speak the answer back. Commands work in Hinglish, Hindi and English. If the browser does not support speech recognition, the example buttons still run the same commands.
 
+## Lead tracking, feedback and follow-ups
+
+Every lead stores requirement, budget, source, notes, a **next follow-up date**, a **feedback history** and a **next step plan**. Add feedback after each client talk; tap **Next step plan** to get the best next step, a WhatsApp follow-up message, a call script and a 3-step timeline. When the follow-up date is due, the app shows a reminder (and a phone notification if allowed).
+
+**Automatic WhatsApp sending and automatic calls are not included.** A website cannot send WhatsApp messages or place calls by itself. It needs WhatsApp Business API (Meta) access or a paid calling service. For now MARS prepares the message and opens WhatsApp with one tap, and the Call button opens the dialer.
+
+## Locality research
+
+In **Trends → Locality Research**, enter a locality or project name. The server fetches a Wikipedia summary and live news, shows the source links, and makes a client-ready update. You can copy it, open WhatsApp with the text, share it, or save it to the Planner. Prices and approvals must be verified locally — the app never invents numbers.
+
 ## Creatives and posting
 
 Studio has **Paid ad copy** and **Carousel (6 slides)** types. After generating, tap **🎨 Creative image** to render ready-to-post PNG images (1080×1350) on the device and download them. Caption can be copied or shared with the phone Share sheet.

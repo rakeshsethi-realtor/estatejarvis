@@ -9,6 +9,7 @@
   const pad2 = (n) => String(n).padStart(2, '0');
   const localDateStr = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
   const todayStr = () => localDateStr();
+  const tomorrowStr = () => localDateStr(new Date(Date.now() + 86400000));
   const thisMonthStr = () => todayStr().slice(0, 7);
   function waNumber(phone) {
     let d = String(phone || '').replace(/\D/g, '').replace(/^0+/, '');
@@ -59,6 +60,13 @@
     });
     out.library = out.library.filter((it) => it.id && typeof it.id === 'string');
     out.leads = out.leads.filter((l) => l.id && typeof l.id === 'string');
+    out.leads.forEach((l) => {
+      if (!Array.isArray(l.feedback)) l.feedback = [];
+      l.feedback = l.feedback.filter((f) => f && typeof f.text === 'string');
+      if (typeof l.nextFollowUp !== 'string') l.nextFollowUp = '';
+      if (typeof l.plan !== 'string') l.plan = '';
+      if (typeof l.planMsg !== 'string') l.planMsg = '';
+    });
     out.revenue = out.revenue.filter((r) => r.id && typeof r.id === 'string');
     out.chat = out.chat.filter((m) => typeof m.content === 'string');
     if (!out.checks || typeof out.checks !== 'object' || Array.isArray(out.checks)) out.checks = {};
@@ -85,6 +93,7 @@
   let installPrompt = null;
   let lastMarket = null;
   let creativeData = [];
+  let lastLocality = null;
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage full */ }
@@ -393,13 +402,119 @@
         }
       }
     });
+    S.leads.forEach((l) => {
+      if (!l.nextFollowUp) return;
+      if (!['new', 'contacted', 'visit', 'negotiation'].includes(l.status)) return;
+      const key = 'lead-' + l.id;
+      if (S.fired[key]) return;
+      if (String(l.nextFollowUp) <= todayStr()) {
+        S.fired[key] = true;
+        changed = true;
+        toast(`Follow-up due: ${l.name}`);
+        try {
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification('MARS — follow-up due!', { body: l.name + ' — ' + (l.requirement || 'lead follow-up') });
+          }
+        } catch (e) { /* ignore */ }
+      }
+    });
     if (changed) {
       save();
       if (currentTab === 'studio' && currentSub === 'library') renderLibrary();
+      if (currentTab === 'leads') renderLeads();
     }
   }
 
   /* ----------------------------- Trends ----------------------------- */
+
+  function localityFactsText(d) {
+    const lines = [];
+    if (d.wiki) lines.push(`Wikipedia (${d.wiki.title}): ${d.wiki.extract}`);
+    if (d.news && d.news.length) {
+      lines.push('Latest news:');
+      d.news.slice(0, 6).forEach((n) => lines.push(`- ${n.title} (${n.source || 'News'})`));
+    }
+    const sources = [];
+    if (d.wiki) sources.push('- Wikipedia: ' + d.wiki.url);
+    (d.news || []).slice(0, 4).forEach((n) => { if (n.link) sources.push(`- ${n.source || 'News'}: ${n.link}`); });
+    if (sources.length) lines.push('Sources:\n' + sources.join('\n'));
+    return lines.join('\n');
+  }
+
+  function localityUpdateText() {
+    if (!lastLocality) return '';
+    const r = lastLocality.res.result || {};
+    const src = [];
+    if (lastLocality.d.wiki) src.push('- Wikipedia: ' + lastLocality.d.wiki.url);
+    (lastLocality.d.news || []).slice(0, 4).forEach((n) => { if (n.link) src.push(`- ${n.source || 'News'}: ${n.link}`); });
+    return (r.clientUpdate || plainText(r)) + (src.length ? '\n\nSources:\n' + src.join('\n') : '');
+  }
+
+  async function researchLocality(q) {
+    q = String(q || '').trim();
+    if (q.length < 2) { toast('Locality ka naam likho'); return null; }
+    const box = $('#locResult');
+    box.innerHTML = '<div class="empty">Locality research ho rahi hai… Wikipedia aur live news check ho rahe hain.</div>';
+    try {
+      const d = await api('/api/locality?q=' + encodeURIComponent(q));
+      const facts = localityFactsText(d);
+      let res;
+      try {
+        res = await api('/api/llm/generate', {
+          type: 'locality',
+          input: {
+            topic: q,
+            details: `Summary: ${d.wiki ? d.wiki.extract : 'Wikipedia summary nahi mili.'}\n${facts}`,
+            platform: 'WhatsApp',
+            language: S.profile.language
+          },
+          settings: S.settings,
+          profile: S.profile
+        });
+      } catch (e) {
+        res = { result: { title: q + ' — locality update', clientUpdate: facts || 'Koi data nahi mila.' }, mode: 'demo', error: e.message };
+      }
+      if (res.mode === 'ai') S.aiLive = true;
+      lastLocality = { q, d, res };
+      renderLocality();
+      return res.result;
+    } catch (e) {
+      box.innerHTML = `<div class="warn">Locality research fail hua: ${esc(e.message)}</div>`;
+      return null;
+    }
+  }
+
+  function renderLocality() {
+    const box = $('#locResult');
+    if (!lastLocality) { box.innerHTML = ''; return; }
+    const { q, d, res } = lastLocality;
+    const r = res.result || {};
+    const wiki = d.wiki;
+    const news = d.news || [];
+    box.innerHTML = `
+      <div class="result-head" style="margin-top:10px">
+        <strong>${esc(q)}</strong>
+        <span class="chip ${d.mode === 'live' ? 'live' : 'demo'}">${d.mode === 'live' ? 'Live sources' : 'Sources nahi mile'}</span>
+        <span class="chip ${res.mode === 'ai' ? 'live' : 'demo'}">${res.mode === 'ai' ? 'AI update' : 'Template update'}</span>
+      </div>
+      <div class="cards">
+        <div class="mini-card">
+          <div class="kv"><span class="k">Wikipedia</span>${wiki ? `${esc(wiki.extract)} <a href="${esc(wiki.url)}" target="_blank" rel="noopener">Source ↗</a>` : '<span class="muted">Wikipedia summary nahi mili.</span>'}</div>
+        </div>
+        <div class="mini-card">
+          <div class="kv"><span class="k">Live news (${news.length})</span></div>
+          ${news.length ? news.slice(0, 6).map((n) => `<div class="loc-news"><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a> <span class="muted small">— ${esc(n.source || 'News')}</span></div>`).join('') : '<span class="muted small">Abhi koi news nahi mili. Doosra keyword try karo.</span>'}
+        </div>
+      </div>
+      <div class="block" style="margin-top:10px"><h4>📩 Client update</h4>${renderValue(r)}</div>
+      <div class="row wrap">
+        <button class="btn" data-action="loc-copy">Copy update</button>
+        <button class="btn primary" data-action="loc-whatsapp">📤 WhatsApp par share</button>
+        <button class="btn" data-action="loc-share">Share</button>
+        <button class="btn" data-action="loc-save">Save to Planner</button>
+      </div>
+      <p class="muted small" style="margin-bottom:0">⚠️ Sources upar diye hain. Prices, approvals aur documents khud verify karo — MARS sirf research se update banata hai.</p>`;
+  }
 
   async function searchTrends(q, city) {
     q = (q || '').trim() || 'real estate India';
@@ -566,15 +681,19 @@
       const digits = String(l.phone || '').replace(/\D/g, '');
       const waNum = waNumber(l.phone);
       const fu = followups[l.id];
+      const active = ['new', 'contacted', 'visit', 'negotiation'].includes(l.status);
+      const fb = Array.isArray(l.feedback) ? l.feedback : [];
+      const due = active && l.nextFollowUp && String(l.nextFollowUp) <= todayStr();
       return `<div class="item">
         <div class="item-top">
           <div>
-            <div class="item-title">${esc(l.name)}</div>
+            <div class="item-title">${esc(l.name)} ${due ? '<span class="badge due">Follow-up due</span>' : ''}</div>
             <div class="item-meta">${esc(l.requirement || 'Requirement not set')} • ${esc(l.budget || 'Budget not set')} • ${esc(l.source || 'Other')}</div>
           </div>
           <span class="badge ${esc(l.status)}">${esc((LEAD_STATUSES.find((s) => s[0] === l.status) || ['', l.status])[1])}</span>
         </div>
         ${l.notes ? `<div class="item-meta">📝 ${esc(l.notes)}</div>` : ''}
+        <div class="lead-followup-row"><label>Next follow-up <input type="date" data-action="lead-followup-date" data-id="${esc(l.id)}" value="${esc(l.nextFollowUp || '')}"></label></div>
         <div class="item-controls">
           <select data-action="lead-status" data-id="${esc(l.id)}" aria-label="Lead status">
             ${LEAD_STATUSES.map(([v, lab]) => `<option value="${v}" ${l.status === v ? 'selected' : ''}>${lab}</option>`).join('')}
@@ -582,11 +701,26 @@
           ${waNum ? `<a class="btn" href="https://wa.me/${esc(waNum)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
           ${digits ? `<a class="btn" href="tel:${esc(l.phone)}">Call</a>` : ''}
           <button class="btn primary" data-action="lead-follow" data-id="${esc(l.id)}">✨ Follow-up msg</button>
+          <button class="btn" data-action="lead-plan" data-id="${esc(l.id)}">🧭 Next step plan</button>
           <button class="btn danger" data-action="lead-delete" data-id="${esc(l.id)}">Delete</button>
         </div>
         ${fu ? `<div class="item-text" style="margin-top:9px">${esc(fu)}</div>
           <div class="item-controls"><button class="btn" data-action="lead-copy-follow" data-id="${esc(l.id)}">Copy message</button>
           ${waNum ? `<a class="btn" href="https://wa.me/${esc(waNum)}?text=${encodeURIComponent(fu)}" target="_blank" rel="noopener">Send on WhatsApp</a>` : ''}</div>` : ''}
+        ${l.plan ? `<div class="block" style="margin-top:10px"><h4>🧭 Next step plan</h4><div class="item-text">${esc(l.plan)}</div>
+          <div class="item-controls">
+            <button class="btn" data-action="lead-copy-plan" data-id="${esc(l.id)}">Copy plan</button>
+            ${waNum && l.planMsg ? `<a class="btn primary" href="https://wa.me/${esc(waNum)}?text=${encodeURIComponent(l.planMsg)}" target="_blank" rel="noopener">Send follow-up on WhatsApp</a>` : ''}
+            ${digits ? `<a class="btn" href="tel:${esc(l.phone)}">Call &amp; use script</a>` : ''}
+          </div></div>` : ''}
+        <div class="feedback-box">
+          <h4>Feedback updates (${fb.length})</h4>
+          ${fb.length ? fb.map((f) => `<div class="feedback-item"><span class="item-meta">${esc(String(f.t || '').slice(0, 10))}</span> ${esc(f.text)}</div>`).join('') : '<div class="item-meta">Abhi koi feedback nahi. Client se baat ke baad update likho — MARS next step plan bana dega.</div>'}
+          <div class="row feedback-add">
+            <input data-feedback-input="${esc(l.id)}" placeholder="Feedback… e.g. Site visit kal 5 baje, budget 50 lakh confirm">
+            <button class="btn" data-action="lead-feedback" data-id="${esc(l.id)}">+ Add</button>
+          </div>
+        </div>
       </div>`;
     }).join('');
   }
@@ -618,6 +752,32 @@
     }
     delete followBusy[id];
     renderLeads();
+  }
+
+  async function leadPlan(id) {
+    const lead = S.leads.find((l) => l.id === id);
+    if (!lead || followBusy['plan-' + id]) return;
+    followBusy['plan-' + id] = true;
+    toast('Next step plan ban raha hai…');
+    const fb = (lead.feedback || []).map((f) => `- ${f.text}`).join('\n') || 'none';
+    const details = `Lead name: ${lead.name}. Status: ${lead.status}. Budget: ${lead.budget || 'not shared'}. Requirement: ${lead.requirement || 'not shared'}. Notes: ${lead.notes || '-'}. Next follow-up date: ${lead.nextFollowUp || 'not set'}. Feedback history: ${fb}`;
+    try {
+      const res = await api('/api/llm/generate', {
+        type: 'nextstep',
+        input: { topic: `${lead.name} — ${lead.requirement || 'property'}`, details, platform: 'WhatsApp', language: S.profile.language },
+        settings: S.settings,
+        profile: S.profile
+      });
+      const r = res.result || {};
+      lead.planMsg = r.followUpMessage ? String(r.followUpMessage) : '';
+      lead.plan = plainText(r);
+      save();
+      renderLeads();
+      toast('Next step plan ready ✅');
+    } catch (e) {
+      toast('Plan error: ' + e.message);
+    }
+    delete followBusy['plan-' + id];
   }
 
   /* ----------------------------- Money ----------------------------- */
@@ -1119,6 +1279,7 @@
     S.leads.unshift({
       id: uid(), name: f.data.name, phone: f.data.phone || '', requirement: f.data.requirement || '',
       budget: f.data.budget || '', source: 'Other', notes: 'Voice Center se add kiya', status: 'new',
+      nextFollowUp: tomorrowStr(), feedback: [], plan: '', planMsg: '',
       createdAt: new Date().toISOString()
     });
     const name = f.data.name;
@@ -1267,6 +1428,26 @@
         return;
       }
 
+      if (/(locality|localiti|sector|colony).*research|research.*(locality|localiti|sector|colony)|locality.*(update|batao|jankari|jaankari)/.test(t)) {
+        const place = original
+          .replace(/\b(locality|localiti|research|karo|kar do|kro|ki|ka|ke|baare|bare|me|mein|batao|update|jankari|jaankari|details|do|dijiye|please|mujhe|liye|par)\b/gi, ' ')
+          .replace(/[?.,!]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (place.length < 2) return voiceSay('Locality ka naam bolo, jaise Sector 150 Noida.');
+        showTab('trends');
+        voiceSay(place + ' ki locality research kar raha hoon…');
+        const r = await researchLocality(place);
+        if (r) {
+          voiceLog('bot', 'Locality research ho gayi. Trends tab me sources aur client update dekh lo.');
+          const upd = String(r.clientUpdate || r.title || 'Research complete.').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}•*#]/gu, ' ');
+          voiceSpeak(upd.slice(0, 380));
+        } else {
+          voiceSay('Locality research fail hua. Dubara try karo.');
+        }
+        return;
+      }
+
       if (/(trend|news)/.test(t) && /(dekho|dhoondo|search|batao|dikhao)/.test(t)) {
         const q = original.replace(/\b(trends?|news|dekho|dhoondo|search|batao|dikhao|ke|ka|ki|liye|please|mujhe)\b/gi, ' ').replace(/\s+/g, ' ').trim() || 'real estate India';
         $('#trendQ').value = q;
@@ -1336,6 +1517,12 @@
     if (trendChip) {
       $('#trendQ').value = trendChip.dataset.trend;
       searchTrends(trendChip.dataset.trend, $('#trendCity').value);
+      return;
+    }
+    const locChip = e.target.closest('[data-loc]');
+    if (locChip) {
+      $('#locQ').value = locChip.dataset.loc;
+      researchLocality(locChip.dataset.loc);
       return;
     }
     const mktChip = e.target.closest('[data-market]');
@@ -1421,6 +1608,40 @@
       case 'lead-follow':
         leadFollowup(id);
         break;
+      case 'lead-feedback': {
+        const l = S.leads.find((x) => x.id === id);
+        const inp = document.querySelector(`[data-feedback-input="${id}"]`);
+        const text = inp ? inp.value.trim() : '';
+        if (!l) break;
+        if (!text) { toast('Feedback likho pehle'); break; }
+        if (!Array.isArray(l.feedback)) l.feedback = [];
+        l.feedback.push({ t: new Date().toISOString(), text });
+        save(); renderLeads();
+        toast('Feedback add ho gaya ✅ — ab "Next step plan" dabao');
+        break;
+      }
+      case 'lead-plan':
+        leadPlan(id);
+        break;
+      case 'lead-copy-plan': {
+        const l = S.leads.find((x) => x.id === id);
+        if (l && l.plan) copyText(l.plan);
+        break;
+      }
+      case 'loc-copy':
+        if (lastLocality) copyText(localityUpdateText());
+        break;
+      case 'loc-share':
+        if (lastLocality) shareText('MARS locality update', localityUpdateText());
+        break;
+      case 'loc-whatsapp':
+        if (lastLocality) window.open('https://wa.me/?text=' + encodeURIComponent(localityUpdateText()), '_blank', 'noopener');
+        break;
+      case 'loc-save':
+        if (!lastLocality) break;
+        S.library.unshift({ id: uid(), title: `Locality update: ${lastLocality.q}`, type: 'post', platform: 'WhatsApp', status: 'idea', text: localityUpdateText(), scheduleAt: '', createdAt: new Date().toISOString() });
+        save(); toast('Saved to Planner ✅');
+        break;
       case 'lead-copy-follow':
         if (followups[id]) copyText(followups[id]);
         break;
@@ -1476,6 +1697,14 @@
       const l = S.leads.find((x) => x.id === t.dataset.id);
       if (l) { l.status = t.value; save(); renderLeads(); }
     }
+    if (t.dataset && t.dataset.action === 'lead-followup-date') {
+      const l = S.leads.find((x) => x.id === t.dataset.id);
+      if (l) {
+        l.nextFollowUp = t.value;
+        delete S.fired['lead-' + l.id];
+        save(); renderLeads();
+      }
+    }
   });
 
   function bind() {
@@ -1529,6 +1758,11 @@
       searchTrends($('#trendQ').value, $('#trendCity').value);
     });
 
+    $('#locForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      researchLocality($('#locQ').value);
+    });
+
     $('#leadForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const name = $('#ldName').value.trim();
@@ -1541,6 +1775,10 @@
         source: $('#ldSource').value,
         notes: $('#ldNotes').value.trim(),
         status: 'new',
+        nextFollowUp: tomorrowStr(),
+        feedback: [],
+        plan: '',
+        planMsg: '',
         createdAt: new Date().toISOString()
       });
       e.target.reset();
@@ -1674,7 +1912,7 @@
   }
 
   // Small hook for debugging / voice-command testing from the console.
-  window.MARS = { runVoiceCommand: (t) => runVoiceCommand(t), state: () => S };
+  window.MARS = { runVoiceCommand: (t) => runVoiceCommand(t), researchLocality: (q) => researchLocality(q), state: () => S };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

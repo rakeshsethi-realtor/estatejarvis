@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon-192.png">
-  <link rel="stylesheet" href="/styles.css?v=8">
+  <link rel="stylesheet" href="/styles.css?v=9">
 </head>
 <body>
 <header class="topbar">
@@ -111,6 +111,21 @@
 
   <!-- TRENDS -->
   <section id="tab-trends" class="tab">
+    <div class="panel">
+      <h3>🏘 Locality Research</h3>
+      <p class="muted">Locality ya site ka naam likho. MARS Wikipedia aur live news se research karega, sources ke saath client update bana kar WhatsApp par share karne layak bana dega.</p>
+      <form id="locForm" class="row wrap">
+        <input id="locQ" class="grow" placeholder="e.g. Sector 150 Noida / Hinjewadi Pune" autocomplete="off">
+        <button id="locBtn" class="btn primary" type="submit">🔎 Research</button>
+      </form>
+      <div class="quick-chips" id="locChips">
+        <button class="pill-btn" type="button" data-loc="Sector 150 Noida">Sector 150 Noida</button>
+        <button class="pill-btn" type="button" data-loc="Hinjewadi Pune">Hinjewadi Pune</button>
+        <button class="pill-btn" type="button" data-loc="Dwarka Expressway Gurugram">Dwarka Expressway</button>
+        <button class="pill-btn" type="button" data-loc="Whitefield Bengaluru">Whitefield Bengaluru</button>
+      </div>
+      <div id="locResult"></div>
+    </div>
     <div class="panel">
       <h3>Trend Radar</h3>
       <p class="muted">Live news and trending topics in your niche. Tap any story to turn it into a post or video.</p>
@@ -336,6 +351,6 @@
 </nav>
 
 <div id="toast" class="toast hidden"></div>
-<script src="/app.js?v=8"></script>
+<script src="/app.js?v=9"></script>
 </body>
 </html>

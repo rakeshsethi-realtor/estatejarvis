@@ -1,5 +1,5 @@
 /* MARS service worker — network-first app shell (cache fallback when offline) */
-const CACHE = 'mars-v8';
+const CACHE = 'mars-v9';
 const SHELL = [
   '/',
   '/index.html',

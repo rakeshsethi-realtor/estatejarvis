@@ -233,6 +233,18 @@ textarea { resize: vertical; }
 .signal-wait .signal-label { color: var(--gold); }
 .reasons { margin: 4px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
 
+/* Lead feedback & locality */
+.lead-followup-row { margin: 4px 0 8px; }
+.lead-followup-row label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 11px; }
+.lead-followup-row input { width: auto; margin: 0; padding: 6px 8px; font-size: 12px; }
+.feedback-box { margin-top: 10px; border-top: 1px dashed #172a47; padding-top: 9px; }
+.feedback-item { font-size: 13px; line-height: 1.45; background: #0a1425; border: 1px solid #162844; border-radius: 10px; padding: 7px 9px; margin-bottom: 6px; color: #c6d8f2; }
+.feedback-item .item-meta { margin: 0 6px 0 0; display: inline; }
+.feedback-add { margin-top: 6px; }
+.feedback-add input { margin: 0; padding: 8px 10px; font-size: 13px; }
+.loc-news { font-size: 13px; line-height: 1.5; margin-bottom: 5px; }
+.loc-news a { color: #b9d4f5; }
+
 /* Creatives */
 .creative-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; }
 .creative-card { background: #0a1425; border: 1px solid var(--line); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
