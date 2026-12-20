@@ -10,6 +10,7 @@ A mobile-first web app (PWA) that works like "MARS", an AI assistant for a real 
 | 🎙 Voice | Voice Center: speak commands to open tabs, make content, add leads/income, check market. |
 | ✨ Studio | Generates Instagram/Facebook posts + captions, 10 viral hooks, Reel/Shorts scripts (scene by scene), YouTube video plans (titles, outline, description, tags), property listing promotions, hashtag sets, lead follow-up messages, comment/DM replies and 7-day content plans. Includes a **Planner** (Idea → Draft → Scheduled → Posted) with due-time reminders. |
 | 📈 Trends | Live real estate news/trends (Google News RSS) by keyword and city. Tap a story to turn it into a post or video script. |
+| 🌐 Live web in chat | MARS searches the internet (Wikipedia, Google News RSS, DuckDuckGo Instant Answer) for the user's question before answering, and cites source links. It answers general questions too, not only real estate. |
 | 📊 Market | Study tool for stocks, indices and crypto (Yahoo Finance data): price, trend, RSI, 20/50 average, support/resistance, a buy/sell/wait study bias, reasons, and a risk calculator (capital × risk %). Not investment advice; the trade decision is the user's. |
 | 🤝 Leads | Simple lead desk: name, phone, requirement, budget, source, notes, pipeline status. One tap generates a WhatsApp follow-up message and opens WhatsApp with the text. |
 | 💰 Money | Monthly and all-time income log, monthly goal progress, and a monetization checklist. |
@@ -79,7 +80,8 @@ Note: localStorage data is per browser/device. Use **Settings → Export data** 
 ## API routes (for reference)
 
 - `GET /api/status` — server and AI key status
-- `POST /api/chat` — `{messages, settings, profile}` → `{reply, mode}`
+- `POST /api/chat` — `{messages, settings, profile}` → `{reply, mode, error, web}` (live web search runs when an AI key is set)
+- `GET /api/search?q=...` — `{query, results, wiki, news, mode}` live web search results
 - `POST /api/llm/generate` — `{type, input, settings, profile}` → `{result, mode}`
 - `GET /api/trends?q=&city=` — live Google News RSS items
 - `GET /api/market?symbol=&interval=15m|1h|1d` — market study data (price, RSI, averages, support/resistance, signal bias)

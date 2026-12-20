@@ -5,6 +5,11 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const linkify = (s = '') => esc(s).replace(/https?:\/\/[^\s<)]+/g, (u) => {
+    const tail = u.match(/[.,;:!?]+$/);
+    const clean = tail ? u.slice(0, -tail[0].length) : u;
+    return `<a href="${clean}" target="_blank" rel="noopener noreferrer">${clean}</a>${tail ? tail[0] : ''}`;
+  });
   const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
   const pad2 = (n) => String(n).padStart(2, '0');
   const localDateStr = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
@@ -47,7 +52,7 @@
   };
   // Storage key is kept as the old name so existing device data stays after the MARS rename.
   const KEY = 'estatejarvis_v1';
-  const WELCOME = 'Namaste! 🙏 Main MARS hoon — aapka real estate assistant aur social media manager.\n\nMain content likhta hoon (posts, ads, carousels, viral hooks, Reels/Shorts scripts, YouTube plans, listing copy), creative images banata hoon, live trends dhoondhta hoon, leads manage karta hoon aur income track karta hoon.\n\n🎙 Voice Center tab mein jaakar mic dabao aur bol kar command do — MARS aapke kaam khud karega.\n\nTip: Settings ⚙ → AI connection mein API key aur AI status dekh sakte ho.';
+  const WELCOME = 'Namaste! 🙏 Main MARS hoon — aapka real estate assistant aur social media manager.\n\nMain content likhta hoon (posts, ads, carousels, viral hooks, Reels/Shorts scripts, YouTube plans, listing copy), creative images banata hoon, live trends dhoondhta hoon, leads manage karta hoon aur income track karta hoon.\n\nKoi bhi sawal poochho — GK, news, tech, property, legal info — main internet se LIVE search karke jawab deta hoon, source link ke saath.\n\n🎙 Voice Center tab mein jaakar mic dabao aur bol kar command do — MARS aapke kaam khud karega.';
 
   function normalizeState(raw) {
     const base = JSON.parse(JSON.stringify(DEFAULTS));
@@ -201,7 +206,7 @@
         else if (S.settings.apiKey || S.aiLive) tag = '<span class="tag">Purana demo answer — us waqt AI key set nahi thi</span>';
         else tag = '<span class="tag">Demo mode — add an AI key in Settings for full AI answers</span>';
       }
-      return `<div class="msg assistant ${m.mode === 'demo' && !m.welcome ? 'demo' : ''}">${esc(m.content)}${tag}</div>`;
+      return `<div class="msg assistant ${m.mode === 'demo' && !m.welcome ? 'demo' : ''}">${linkify(m.content)}${tag}</div>`;
     }).join('') + '<div id="chatTyping" class="msg assistant hidden">MARS soch raha hai…</div>';
     scrollChat();
   }

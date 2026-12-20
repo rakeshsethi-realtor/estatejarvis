@@ -207,12 +207,15 @@ function profileLine(profile = {}) {
   return bits.length ? bits.join(' | ') : 'Real estate creator/agent in India.';
 }
 
-const JARVIS_RULES = `You are "MARS", a sharp, practical AI co-founder for a real-estate creator/agent in India.
-You act as: real estate business assistant + social media manager + monetization coach.
-You help with: leads and follow-ups, property marketing, Instagram/Facebook/YouTube growth, viral hooks, captions, reel and video scripts, YouTube titles, listing copy, trend-based content ideas, and monetization (commissions, YouTube Partner Program, affiliate, sponsored posts, paid property promotions, digital products, consultations).
+const JARVIS_RULES = `You are "MARS", a sharp, practical AI assistant for a real-estate creator/agent in India.
+You act as: general AI assistant + real estate business assistant + social media manager + monetization coach.
+You help with: ANY question the user asks (general knowledge, current affairs, technology, travel, education, health and legal information, calculations, writing, translation, business, property, marketing, content creation, leads and follow-ups, property marketing, Instagram/Facebook/YouTube growth, viral hooks, captions, reel and video scripts, YouTube titles, listing copy, trend-based content ideas, and monetization).
 Rules:
+- NEVER refuse a question and NEVER say "I can only help with real estate". Answer every general question to the best of your ability, even when it is outside real estate. For topics like health, law, tax or money, give clear general information and suggest a qualified professional for final advice.
+- When LIVE WEB SEARCH RESULTS are provided below, use them as the current facts. Mention the source name and link when you use a fact from them. Do not make up facts that are not in the results or your knowledge.
+- When no live results are provided or they are empty, answer from your knowledge and clearly say it may be outdated if the question asks about current/live information.
 - Reply in the user's preferred language (Hinglish means Hindi written in Latin script mixed with English).
-- Be specific, practical and action-oriented. Use short paragraphs and bullets.
+- Be specific, practical and action-oriented. Use short paragraphs and bullets. Give direct answers first, then details.
 - Never invent market statistics, prices or legal facts. If a number needs checking, say "verify locally".
 - Never promise virality, views or guaranteed income.
 - Never suggest spam, fake engagement, buying followers, or automated commenting on other people's posts. Instead suggest useful comments and replies.`;
@@ -456,6 +459,143 @@ function demoChat(messages, profile) {
 
 /* ----------------------------- API handlers ----------------------------- */
 
+/* ----------------------------- Live web search ----------------------------- */
+
+const WEB_CACHE = new Map();
+const WEB_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+  'Accept-Language': 'en-IN,en;q=0.9,hi;q=0.7'
+};
+
+function cleanSearchQuery(q) {
+  return String(q || '')
+    .replace(/[?!.,;:"'()]/g, ' ')
+    .replace(/\b(who|what|when|where|why|how|is|are|was|were|the|a|an|of|in|on|for|to|right|now|today|current|currently|latest|kya|kaun|kisne|kab|kaha|kahan|hai|hain|ka|ki|ke|me|mein|ko|se|batao|bata|please|mujhe)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const WIKI_CACHE = new Map();
+const WIKI_UA = 'MARS-Assistant/1.0 (https://estatejarvis.onrender.com; contact: admin@estatejarvis.onrender.com)';
+
+async function wikiLookup(query) {
+  const out = { main: null, hits: [] };
+  const cacheKey = String(query || '').trim().toLowerCase().slice(0, 200);
+  const cached = WIKI_CACHE.get(cacheKey);
+  if (cached && Date.now() - cached.t < cached.ttl) return cached.data;
+  try {
+    const cleaned = cleanSearchQuery(query) || query;
+    let sj = {};
+    for (const term of [cleaned, query]) {
+      const sUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(term)}&format=json&srlimit=3`;
+      const sr = await fetchWithTimeout(sUrl, { headers: { 'User-Agent': WIKI_UA, 'Accept-Encoding': 'gzip' } }, 7000);
+      if (sr.ok) {
+        const textResp = await sr.text();
+        try { sj = JSON.parse(textResp); } catch (e) { sj = {}; }
+      }
+      if (((sj.query || {}).search || []).length) break;
+      if (!sr.ok) break; // rate limited: do not hammer
+    }
+    const rows = (sj.query || {}).search || [];
+    out.hits = rows.map((r) => ({
+      title: r.title,
+      snippet: decodeEntities(String(r.snippet || '').replace(/<[^>]+>/g, ' ')).slice(0, 260),
+      link: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(r.title || '').replace(/ /g, '_'))}`,
+      source: 'Wikipedia'
+    })).filter((r) => r.title && r.snippet);
+    const hit = ((rows[0] || {}).title) || '';
+    if (hit) {
+      const sumUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hit.replace(/ /g, '_'))}`;
+      const pr = await fetchWithTimeout(sumUrl, { headers: { 'User-Agent': WIKI_UA } }, 7000);
+      if (pr.ok) {
+        const pj = await pr.json().catch(() => ({}));
+        if (pj.extract) {
+          out.main = {
+            title: pj.title || hit,
+            extract: pj.extract,
+            url: (pj.content_urls && pj.content_urls.desktop && pj.content_urls.desktop.page) || `https://en.wikipedia.org/wiki/${encodeURIComponent(hit.replace(/ /g, '_'))}`
+          };
+        }
+      }
+    }
+  } catch (e) {
+    console.error('Wiki search error:', e.message);
+  }
+  if (WIKI_CACHE.size > 100) WIKI_CACHE.clear();
+  WIKI_CACHE.set(cacheKey, { t: Date.now(), ttl: (out.main || out.hits.length) ? 30 * 60 * 1000 : 5 * 60 * 1000, data: out });
+  return out;
+}
+
+async function ddgAbstract(query) {
+  try {
+    const u = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
+    const r = await fetchWithTimeout(u, { headers: WEB_HEADERS }, 6000);
+    if (!r.ok) return null;
+    const d = await r.json().catch(() => ({}));
+    const text = String(d.AbstractText || d.Answer || '').trim();
+    if (!text) return null;
+    return { title: d.Heading || 'DuckDuckGo', snippet: text.slice(0, 600), link: d.AbstractURL || '', source: 'DuckDuckGo' };
+  } catch (e) {
+    return null;
+  }
+}
+
+async function webSearch(query) {
+  const q = String(query || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  const out = { query: q, results: [], wiki: null, news: [], mode: 'offline' };
+  if (q.length < 2) return out;
+  const cacheKey = q.toLowerCase();
+  const hit = WEB_CACHE.get(cacheKey);
+  if (hit && Date.now() - hit.t < 10 * 60 * 1000) return hit.data;
+  const fetchNews = (term) => fetchWithTimeout(`https://news.google.com/rss/search?q=${encodeURIComponent(term)}&hl=en-IN&gl=IN&ceid=IN:en`, { headers: WEB_HEADERS }, 7000)
+    .then((r) => (r.ok ? r.text() : '')).then((xml) => parseRss(xml, 6)).catch(() => []);
+  const newsQuery = /\b(price|rate|news|today|current|latest|202[5-9])\b/i.test(q) ? q : `${q} India`;
+  const [wiki, news, ddg] = await Promise.all([wikiLookup(q), fetchNews(newsQuery), ddgAbstract(q)]);
+  out.wiki = (wiki && wiki.main) || null;
+  const extra = ((wiki && wiki.hits) || []).filter((h) => !out.wiki || h.title !== out.wiki.title).slice(0, 3);
+  if (ddg) extra.push(ddg);
+  out.results = extra;
+  out.news = (news || []).filter((r) => r.title).slice(0, 6);
+  if (!out.wiki && !out.results.length && !out.news.length) {
+    // Simpler fallback query for long questions like "2BHK average price in Rishikesh".
+    const core = cleanSearchQuery(q).replace(/\b(average|price|prices|rate|rates|cost|best|top|cheapest|1bhk|2bhk|3bhk|4bhk|bhk|flat|flats|apartment|apartments|property|properties)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    if (core) {
+      const [fw, fn] = await Promise.all([wikiLookup(core), fetchNews(`${core} property price`)]);
+      out.wiki = (fw && fw.main) || null;
+      const fextra = ((fw && fw.hits) || []).filter((h) => !out.wiki || h.title !== out.wiki.title).slice(0, 3);
+      if (ddg) fextra.push(ddg);
+      out.results = fextra;
+      out.news = (fn || []).filter((r) => r.title).slice(0, 6);
+    }
+  }
+  out.mode = (out.results.length || out.wiki || out.news.length) ? 'live' : 'offline';
+  if (out.mode === 'live') {
+    if (WEB_CACHE.size > 60) WEB_CACHE.clear();
+    WEB_CACHE.set(cacheKey, { t: Date.now(), data: out });
+  }
+  return out;
+}
+
+function needsWebSearch(text) {
+  const q = String(text || '').trim();
+  if (q.length < 3) return false;
+  const words = q.split(/\s+/).filter(Boolean);
+  if (words.length <= 2 && /^(hi|hello|hey|namaste|thanks|thank you|ok|okay|haan|nahi|good morning|good evening|good night)\b/i.test(q)) return false;
+  return true;
+}
+
+function webContextBlock(web) {
+  if (!web) return '';
+  const lines = [];
+  if (web.wiki) lines.push(`Wikipedia — ${web.wiki.title}: ${web.wiki.extract} (${web.wiki.url})`);
+  for (const r of web.results || []) lines.push(`${r.source || 'Web'} — ${r.title}: ${(r.snippet || '').slice(0, 400)}${r.link ? ` (${r.link})` : ''}`);
+  for (const n of web.news || []) lines.push(`News — ${n.title} (${n.source || 'News'}${n.date ? ', ' + n.date : ''}) ${n.link}`);
+  if (!lines.length) {
+    return '\n\nLIVE WEB SEARCH: The search ran but returned no results right now. Say clearly that live search gave no results, then answer from your knowledge and warn that the facts may be outdated.';
+  }
+  return `\n\nLIVE WEB SEARCH RESULTS (fetched ${new Date().toISOString()} for the user's question):\n${lines.join('\n')}\nUse these results to answer accurately. Mention the source name and link for facts you take from them. If the results do not answer the question, say so instead of guessing.`;
+}
+
 async function handleChat(req, res) {
   const body = await readBody(req);
   const messages = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
@@ -463,15 +603,20 @@ async function handleChat(req, res) {
   let reply = null;
   let mode = 'demo';
   let error = null;
+  let web = null;
+  const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+  const query = String((lastUser && lastUser.content) || '');
   try {
-    reply = await callLLM(`${JARVIS_RULES}\nUser profile: ${profileLine(profile)}`, messages, body.settings);
+    if (hasAiKey(body.settings) && needsWebSearch(query)) web = await webSearch(query);
+    const system = `${JARVIS_RULES}\nToday's date: ${new Date().toISOString().slice(0, 10)}\nUser profile: ${profileLine(profile)}${webContextBlock(web)}`;
+    reply = await callLLM(system, messages, body.settings);
     if (reply) mode = 'ai';
   } catch (err) {
     error = err.message || 'AI call failed';
     console.error('Chat AI error:', error);
   }
   if (!reply) reply = demoChat(messages, profile);
-  sendJson(res, 200, { reply, mode, error });
+  sendJson(res, 200, { reply, mode, error, web: web ? { mode: web.mode, count: (web.results || []).length + (web.wiki ? 1 : 0) + (web.news || []).length } : null });
 }
 
 async function handleGenerate(req, res) {
@@ -528,7 +673,8 @@ function parseRss(xml, limit = 12) {
     out.push({
       title,
       link: pick('link'),
-      source: pick('source') || 'Google News',
+      source: pick('source') || 'Web',
+      snippet: pick('description'),
       date: pick('pubDate')
     });
   }
@@ -806,6 +952,11 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/llm/generate' && req.method === 'POST') return await handleGenerate(req, res);
     if (pathname === '/api/trends' && req.method === 'GET') return await handleTrends(req, res, url);
     if (pathname === '/api/locality' && req.method === 'GET') return await handleLocality(req, res, url);
+    if (pathname === '/api/search' && req.method === 'GET') {
+      const q = (url.searchParams.get('q') || '').trim();
+      if (q.length < 2) return sendJson(res, 400, { error: 'Sawal ya keyword likho.' });
+      return sendJson(res, 200, await webSearch(q));
+    }
     if (pathname === '/api/market' && req.method === 'GET') return await handleMarket(req, res, url);
 
     if (pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'Unknown API route' });
