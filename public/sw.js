@@ -1,5 +1,5 @@
 /* EstateJarvis service worker — network-first app shell (cache fallback when offline) */
-const CACHE = 'estatejarvis-v4';
+const CACHE = 'estatejarvis-v5';
 const SHELL = [
   '/',
   '/index.html',

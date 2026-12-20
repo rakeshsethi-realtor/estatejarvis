@@ -557,11 +557,16 @@
       platforms: $('#pfPlatforms').value.trim(),
       goal: Number($('#pfGoal').value) || 0
     };
+    const provider = $('#aiProvider').value;
+    let model = $('#aiModel').value.trim();
+    if (provider === 'gemini' && /^gpt-/i.test(model)) model = 'gemini-3.8-flash';
+    if (provider !== 'gemini' && /^gemini-/i.test(model)) model = '';
+    $('#aiModel').value = model;
     S.settings = {
-      provider: $('#aiProvider').value,
+      provider,
       apiKey: $('#aiKey').value.trim(),
       baseUrl: $('#aiBase').value.trim(),
-      model: $('#aiModel').value.trim()
+      model
     };
     save();
     toast('Settings saved ✅');

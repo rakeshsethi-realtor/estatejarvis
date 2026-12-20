@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon-192.png">
-  <link rel="stylesheet" href="/styles.css?v=4">
+  <link rel="stylesheet" href="/styles.css?v=5">
 </head>
 <body>
 <header class="topbar">
@@ -219,13 +219,13 @@
       <label>API key <input id="aiKey" type="password" placeholder="sk-… or AIza…" autocomplete="off"></label>
       <div class="grid2">
         <label>Base URL (OpenAI-compatible) <input id="aiBase" placeholder="https://api.openai.com/v1"></label>
-        <label>Model <input id="aiModel" placeholder="gpt-4o-mini / gemini-2.0-flash"></label>
+        <label>Model <input id="aiModel" placeholder="gpt-4o-mini / gemini-3.8-flash"></label>
       </div>
       <div class="row wrap">
         <button id="saveSettingsBtn" class="btn primary">Save settings</button>
         <button id="testAiBtn" class="btn">Test AI connection</button>
       </div>
-      <p class="muted small">Server env variables <code>LLM_API_KEY</code>, <code>LLM_BASE_URL</code>, <code>LLM_MODEL</code>, <code>LLM_PROVIDER</code> also work. You can get keys from OpenAI, Google AI Studio, OpenRouter or Groq.</p>
+      <p class="muted small">Free Gemini key: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> → Create API key. Provider choose karo "Google Gemini", key paste karo, Model khali chhodo. Server env variables <code>LLM_API_KEY</code>, <code>LLM_BASE_URL</code>, <code>LLM_MODEL</code>, <code>LLM_PROVIDER</code> also work.</p>
     </div>
     <div class="panel">
       <h3>Backup &amp; device</h3>
@@ -249,6 +249,6 @@
 </nav>
 
 <div id="toast" class="toast hidden"></div>
-<script src="/app.js?v=4"></script>
+<script src="/app.js?v=5"></script>
 </body>
 </html>

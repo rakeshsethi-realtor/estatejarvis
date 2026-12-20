@@ -83,7 +83,7 @@ async function callLLM(system, messages, settings) {
   if (!cfg.apiKey) return null;
 
   if (cfg.provider === 'gemini') {
-    const model = cfg.model || process.env.LLM_MODEL || 'gemini-2.0-flash';
+    const model = cfg.model || process.env.LLM_MODEL || 'gemini-3.8-flash';
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
     const body = {
       systemInstruction: { parts: [{ text: system }] },
