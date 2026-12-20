@@ -248,8 +248,11 @@ const UTTARAKHAND_LAND_BRIEF = `UTTARAKHAND LAND LAW BRIEF (state of knowledge: 
 
 function isLegalQuery(text) {
   const t = String(text || '').toLowerCase();
-  if (/uttarakhand|uttaranchal|bhu\s*kanoon|bhoo\s*kanoon|dehradun|rishikesh|haridwar|nainital|udham singh nagar|almora|pauri|tehri|uttarkashi|chamoli|rudraprayag|bageshwar|pithoragarh|champawat/.test(t)) return true;
-  return /\b(law|laws|legal|kanoon|kanun|act|section|rule|rules|rera|registration|registry|stamp duty|circle rate|mutation|khatauni|khasra|deed|sale deed|gift deed|lease|tenancy|tenant|eviction|property tax|gst|tds|fema|nri|oci|benami|ceiling|conversion|land use|encroach|encroachment|possession|dispute|court|high court|tribunal|complaint|recovery|refund|cheat|fraud|succession|inheritance|partition|will|probate|power of attorney|poa|bypass|loophole|due diligence|title check|encumbrance|bylaw|building plan|clearance|noc)\b/.test(t);
+  if (/uttarakhand|uttaranchal|bhu\s*kanoon|bhoo\s*kanoon/.test(t)) return true;
+  const legalWord = /\b(law|laws|legal|kanoon|kanun|niyam|act|section|rule|rules|rera|registration|registry|stamp duty|circle rate|mutation|khatauni|khasra|deed|sale deed|gift deed|lease|tenancy|tenant|eviction|property tax|gst|tds|fema|nri|oci|benami|ceiling|conversion|land use|encroach|encroachment|possession|dispute|court|high court|tribunal|complaint|recovery|refund|wapas|cheat|fraud|dhokha|thagi|succession|inheritance|partition|probate|power of attorney|poa|bypass|loophole|due diligence|title check|encumbrance|bylaw|building plan|clearance|noc)\b/.test(t);
+  if (legalWord) return true;
+  const city = /dehradun|rishikesh|haridwar|nainital|udham singh nagar|almora|pauri|tehri|uttarkashi|chamoli|rudraprayag|bageshwar|pithoragarh|champawat/.test(t);
+  return city && /\b(zameen|bhoomi|land|plot|kharid|kharido|buy|buying|purchase|sale|bech|registry|transfer|gift|lease|niyam|permission|anumat|anumati)\b/.test(t);
 }
 
 function legalWebHint(query) {
@@ -514,10 +517,66 @@ function demoGenerate(type, input = {}) {
   }
 }
 
-function demoChat(messages, profile) {
+function demoSourcesBlock(web, limit = 3) {
+  if (!web) return '';
+  const items = [];
+  if (web.wiki && web.wiki.extract) items.push(`• ${web.wiki.title}: ${web.wiki.extract.slice(0, 180)} (${web.wiki.url})`);
+  for (const r of web.results || []) items.push(`• ${r.title}: ${String(r.snippet || '').slice(0, 160)}${r.link ? ` (${r.link})` : ''}`);
+  for (const n of web.news || []) {
+    let sn = String(n.snippet || '').replace(/\s+/g, ' ').trim();
+    if (sn.toLowerCase().startsWith(String(n.title || '').toLowerCase().slice(0, 25))) sn = '';
+    items.push(`• ${n.title}${sn ? ' — ' + sn.slice(0, 140) : ''} (${n.source || 'News'})${n.link ? ` ${n.link}` : ''}`);
+  }
+  if (!items.length) return '';
+  return `\n\nLive search se latest updates:\n${items.slice(0, limit).join('\n')}`;
+}
+
+function demoWebDigest(web) {
+  if (!web || web.mode !== 'live') return '';
+  const lines = [];
+  if (web.wiki && web.wiki.extract) lines.push(`• ${web.wiki.title}: ${web.wiki.extract.slice(0, 320)}\n${web.wiki.url}`);
+  for (const r of (web.results || []).slice(0, 3)) lines.push(`• ${r.title}: ${String(r.snippet || '').slice(0, 220)}${r.link ? `\n${r.link}` : ''}`);
+  const clip = (n) => {
+    const s = String(n.snippet || '').replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    if (s.toLowerCase().startsWith(String(n.title || '').toLowerCase().slice(0, 25))) return '';
+    return ': ' + s.slice(0, 160);
+  };
+  for (const n of (web.news || []).slice(0, 4)) lines.push(`• ${n.title} (${n.source || 'News'})${clip(n)}${n.link ? `\n${n.link}` : ''}`);
+  if (!lines.length) return '';
+  return `Live web search se ye mila (${new Date().toLocaleDateString('en-IN')}):\n\n${lines.join('\n')}\n\n(Demo mode: AI key ke bina seedha search results dikha raha hoon. Settings → AI connection me key daalo to main inhe padh kar detailed jawab dunga.)`;
+}
+
+function demoLegalAnswer(text, web) {
+  const t = String(text || '');
+  const uk = /uttarakhand|uttaranchal|bhu\s*kanoon|bhoo\s*kanoon|dehradun|rishikesh|haridwar|nainital|almora|pauri|tehri|uttarkashi|chamoli|rudraprayag|bageshwar|pithoragarh|champawat|udham/.test(t);
+  const recovery = /wapas|refund|recover|recovery|cheat|fraud|dhokha|thagi|builder|delayed|possession|paisa|money|paise/.test(t);
+  const parts = [];
+  if (uk) {
+    parts.push(`Uttarakhand Bhu Kanoon 2026 (Section 154, U.P. ZALR Act 1950 + Uttarakhand Act 11 of 2025) — A to Z:\n\n1) Kahan lagu: Section 154 sirf municipal corporation, nagar palika, nagar panchayat aur cantonment ke bahar wali zameen par lagu hota hai. Shahar ke andar municipal/building rules chalte hain.\n2) Kaun "bahar wala": jiske paas Uttarakhand me koi zameen nahi hai (12 Sept 2003 tak kharidi hui bhi nahi) aur na hi family me kisi ki hai. Family me pati/patni, bachche, maa-baap, dada-dadi, bhai aur kunwari/beva/tyag di hui behen aati hain. Test domicile certificate se nahi, property history se hota hai.\n3) Ghar ke liye: ek family ko zindagi me sirf ek baar 250 sq m (lagbhag 2,690 sq ft) tak ka residential plot mil sakta hai. Sub-Registrar ke saamne sworn affidavit dena padta hai ki pehle aisi zameen nahi li.\n4) Kheti/bagwani zameen: 11 pahadi jilon (Dehradun, Nainital, Almora, Pauri, Tehri, Uttarkashi, Chamoli, Rudraprayag, Bageshwar, Pithoragarh, Champawat) me bahar wala kheti/bagwani zameen nahi kharid sakta. Sirf Haridwar aur Udham Singh Nagar me State Government ki pehle permission se, affidavit ke saath. Bina permission transfer void; Section 167 me zameen State ko ja sakti hai.\n5) Commercial/industrial/tourism/education/hospital/Ayush: State Government ki prior sanction + department ka "land essential certificate" chahiye. Buyer "bhumidhar of special category" banta hai; aage bechne par phir permission chahiye. Baseline ceiling 12.5 acre; zyada ke liye Section 154(2-A) ki permission.\n6) Gift/lease/exchange bhi covered: May 2026 me High Court ne kaha society ko gift deed ke liye bhi prior sanction chahiye. Sub-Registrar 15 din me Collector ko refer karta hai (Section 154(5)); Collector time-bound decide kare (HC, Apr 2026).\n7) Kheti zameen non-agricultural karna: Section 143 — online apply landuse.uk.gov.in par. Documents: ID/address/photo, Khatauni/Khatoni, Khasra, Najri Naksha (site sketch), zameen ki photo, declaration. 2026 se online application ~1 hafte me decide honi chahiye (report; verify karo).\n8) Section 154 documents: buyer/seller ID + address proof, photo, Khatauni, Khasra, Najri Naksha, zameen ki photo, declaration. Commercial/industrial ke liye Invest Uttarakhand single window.\n9) NRI/OCI: FEMA ke tehat kheti/plantation zameen kharidne par rok hai; residential/commercial allowed (FEMA rules ke saath) — current position verify karo.\n10) "Bypass" ke legal raste: State permission lo, land-use conversion karo, lease/licence se kaam lo, permitted zone me kharido, joint venture full disclosure ke saath. Illegal raste mat lo — benami, jhoota affidavit, nakli rishte, forged POA, kam value ka deed, backdated papers. Isme transfer void, zameen State ko, criminal case aur paisa barbaad ho sakta hai.`);
+  }
+  if (recovery) {
+    parts.push(`Paisa ya property wapas paane ke legal raste — step by step:\n\n1) Likhit legal notice: builder/seller ko registered post + email par notice bhejo, 15 din ka time do — paisa wapas ya possession maango. Agreement, receipts, payment proof, WhatsApp/email chats sambhal ke rakho.\n2) RERA complaint: builder ka project RERA-registered ho to apne state ke RERA portal par online complaint karo — refund + interest + penalty maang sakte ho.\n3) Consumer Commission: builder-buyer dispute me District/State/National Consumer Commission me complaint (RERA ya consumer, dono me ek saath nahi).\n4) Civil suit: property lene ke liye specific performance, ya deed cancel + refund + damages ke liye civil court. Agreement me arbitration clause ho to arbitration.\n5) Cheque bounce: paisa cheque se na aaye to NI Act Section 138 — 30 din me notice, phir criminal case.\n6) Fraud/cheating: FIR — police station ya cybercrime.gov.in (online fraud ho to) par complaint.\n7) Lok Adalat: settlement chahte ho to Lok Adalat me free aur fast settle ho jata hai.\n8) High Court: authority ka order galat ho to High Court me writ/appeal.\nDocuments: sale agreement, allotment letter, payment receipts, bank statement, chats, notice copy, ID proof. Limitation ki time limit strict hoti hai — deri mat karo, advocate se turant milo.`);
+  }
+  if (/rera/.test(t) && !uk) {
+    parts.push(`RERA complaint ka short process:\n\n1) Apne state ke RERA portal par project registration check karo.\n2) Online complaint form bharo — agreement, receipts, builder se hui baat-cheet ke proof lagao.\n3) RERA Authority notice bhejti hai, phir Adjudicating Officer sunwai karta hai — refund, interest, possession ya penalty ka order de sakta hai.\n4) Order na mane to RERA Authority complaint ko recover karati hai ya civil court/High Court ja sakte ho.`);
+  }
+  if (/circle rate|stamp duty|registry|registration|mutation|khatauni|khasra|deed/.test(t) && !uk && !recovery && !/rera/.test(t)) {
+    parts.push(`Registry, stamp duty aur circle rate — short guide:\n\n1) Circle rate: government ki minimum rate hai jis par stamp duty lagti hai. Market rate zyada ho to state rules ke hisaab se stamp duty market value par bhi lag sakti hai.\n2) Stamp duty + registration fee: har state me alag (India me aam taur par ~5-8% stamp duty + 1-2% registration; mahila/SC/ST par chhoot state-wise).\n3) Registry ke documents: sale deed, buyer/seller ID + photo, PAN, title chain papers (Khatauni/mutation), circle rate receipt, 2 witnesses, stamp paper.\n4) Latest rate aur process apne state ke registration department portal ya Sub-Registrar office se check karo.`);
+  }
+  if (!parts.length) {
+    const digest = demoWebDigest(web);
+    if (digest) return digest;
+    parts.push(`Ye sawal property law se juda hai. Main India aur global property laws par guide kar sakta hoon — jaise title check, sale deed, gift deed, lease/rent, registry aur stamp duty, RERA, builder delay, land conversion, FEMA/NRI, benami, mutation, succession, eviction aur property/paisa wapas paane ke raste. Apna exact sawal thoda detail me likho (state, property type, kya hua) to main wahi steps bataunga.`);
+  }
+  return `${parts.join('\n\n')}${demoSourcesBlock(web, 3)}\n\n⚠️ Ye general jaankari hai, legal advice nahi. Latest gazette/portal (landuse.uk.gov.in) check karo aur kisi local advocate se confirm karo. (Demo mode — AI key dalo to aur detailed answer milega.)`;
+}
+
+function demoChat(messages, profile, web) {
   const last = [...messages].reverse().find((m) => m.role === 'user');
   const text = String((last && last.content) || '').toLowerCase();
   const city = profile && profile.city ? profile.city : 'apne city';
+  if (isLegalQuery(text)) return demoLegalAnswer(text, web);
   if (/monet|\bpaisa\b|income|kamai|earn/.test(text)) {
     return `Monetization ko 3 steps mein start karo:\n\n1) Pehle 8 hafte: hafte mein 5 Reels/Shorts + 1 YouTube video. Focus: ek hi niche (${profile && profile.niche ? profile.niche : 'real estate'}) aur ek hi city (${city}).\n2) Lead capture: bio mein WhatsApp link, har video mein ek CTA ("DM GUIDE"). Har lead ko Lead Desk mein daalo aur follow-up karo.\n3) Income streams layering: property commission (pehla income), phir paid property promotion, affiliate (home loan / interiors), sponsored posts, aur YouTube Partner Program jab eligibility ho (1,000 subs + 4,000 watch hours ya 10M Shorts views in 90 days).\n\nMoney tab mein apna monthly goal aur income log karo.\n\n(Demo mode: ye quick guidance hai. Settings mein AI key dalo to main aapke numbers aur plan par detailed jawab dunga.)`;
   }
@@ -527,6 +586,8 @@ function demoChat(messages, profile) {
   if (/lead|follow|whatsapp|client|customer/.test(text)) {
     return `Lead ke liye simple system:\n\n1) Har enquiry ko Leads tab mein add karo (naam, phone, requirement, budget, source).\n2) Lead card par "Follow-up msg" dabao — MARS WhatsApp message likh dega.\n3) 24 ghante mein pehla follow-up, phir 3 din baad ek gentle reminder.\n4) Status update karo: New → Contacted → Site visit → Negotiation → Closed.\n\n(Demo mode: Settings mein AI key dalo to personalised follow-ups milenge.)`;
   }
+  const digest = demoWebDigest(web);
+  if (digest) return digest;
   return `Main MARS hoon — aapka real estate assistant aur social media manager. Main ye kar sakta hoon:\n\n• ✨ Content Studio: posts, viral hooks, Reels/Shorts scripts, YouTube plans, listing copy, hashtags\n• 📈 Trend Radar: live news se content ideas\n• 🗂 Planner: Idea → Draft → Scheduled → Posted, reminder ke saath\n• 🤝 Lead Desk: leads + WhatsApp follow-up messages\n• 💰 Money: income log, goal tracking, monetization checklist\n\nAbhi demo mode chal raha hai (template answers). Settings → AI connection mein API key dalo (OpenAI-compatible ya Gemini) to full AI answers milenge.\n\nYa batao: aaj kis kaam se shuru karein?`;
 }
 
@@ -543,7 +604,7 @@ const WEB_HEADERS = {
 function cleanSearchQuery(q) {
   return String(q || '')
     .replace(/[?!.,;:"'()]/g, ' ')
-    .replace(/\b(who|what|when|where|why|how|is|are|was|were|the|a|an|of|in|on|for|to|right|now|today|current|currently|latest|kya|kaun|kisne|kab|kaha|kahan|hai|hain|ka|ki|ke|me|mein|ko|se|batao|bata|please|mujhe|kaise|karna|karne|karu|kare|chahiye|liye|milega|mile|wala|wale|wali|walon|kitna|kitne|kitni|hota|hoti|hoga|hogi|kuch|aur|ek|ye|yeh|iska|iski|iske|apna|apne|detail|details|jankari|jaankari|baare|bare|walo)\b/gi, ' ')
+    .replace(/\b(who|what|when|where|why|how|is|are|was|were|the|a|an|of|in|on|for|to|right|now|today|current|currently|latest|kya|kaun|kisne|kab|kaha|kahan|hai|hain|ka|ki|ke|me|mein|ko|se|batao|bata|please|mujhe|kaise|kaisa|kaisi|karna|karne|karu|kare|chahiye|liye|milega|mile|wala|wale|wali|walon|kitna|kitne|kitni|hota|hoti|hoga|hogi|kuch|aur|ek|ye|yeh|iska|iski|iske|apna|apne|detail|details|jankari|jaankari|baare|bare|walo)\b/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -652,10 +713,12 @@ async function webSearch(query) {
   const newsQuery = /\b(price|rate|news|today|current|latest|202[5-9])\b/i.test(q) ? q : `${q} India`;
   const [wiki, gnews, bnews, ddg] = await Promise.all([wikiLookup(q), fetchNews(newsQuery), bingNews(q, 8), ddgAbstract(q)]);
   const collect = (wikiData, gList, bList, ddgData) => {
+    const terms = queryTerms(q);
+    const titleHit = (title) => !terms.length || terms.some((t) => String(title || '').toLowerCase().includes(t));
     let wikiMain = (wikiData && wikiData.main) || null;
-    if (wikiMain && !isRelevant(q, wikiMain.title, wikiMain.extract)) wikiMain = null;
+    if (wikiMain && (!isRelevant(q, wikiMain.title, wikiMain.extract) || !titleHit(wikiMain.title))) wikiMain = null;
     const extra = ((wikiData && wikiData.hits) || [])
-      .filter((h) => isRelevant(q, h.title, h.snippet) && (!wikiMain || h.title !== wikiMain.title))
+      .filter((h) => isRelevant(q, h.title, h.snippet) && titleHit(h.title) && (!wikiMain || h.title !== wikiMain.title))
       .slice(0, 3);
     if (ddgData && isRelevant(q, ddgData.title, ddgData.snippet)) extra.push(ddgData);
     const seen = new Set();
@@ -722,7 +785,7 @@ async function handleChat(req, res) {
   const lastUser = [...messages].reverse().find((m) => m.role === 'user');
   const query = String((lastUser && lastUser.content) || '');
   try {
-    if (hasAiKey(body.settings) && needsWebSearch(query)) {
+    if (needsWebSearch(query)) {
       const lq = legalSearchQuery(query);
       if (lq) {
         const [w1, w2] = await Promise.all([webSearch(query), webSearch(lq)]);
@@ -739,7 +802,7 @@ async function handleChat(req, res) {
     error = err.message || 'AI call failed';
     console.error('Chat AI error:', error);
   }
-  if (!reply) reply = demoChat(messages, profile);
+  if (!reply) reply = demoChat(messages, profile, web);
   sendJson(res, 200, { reply, mode, error, web: web ? { mode: web.mode, count: (web.results || []).length + (web.wiki ? 1 : 0) + (web.news || []).length } : null });
 }
 
@@ -774,12 +837,14 @@ async function handleGenerate(req, res) {
 function decodeEntities(s) {
   return String(s || '')
     .replace(/<!\[CDATA\[(.*?)\]\]>/gs, '$1')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
