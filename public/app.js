@@ -52,7 +52,7 @@
   };
   // Storage key is kept as the old name so existing device data stays after the MARS rename.
   const KEY = 'estatejarvis_v1';
-  const WELCOME = 'Namaste! 🙏 Main MARS hoon — aapka real estate assistant aur social media manager.\n\nMain content likhta hoon (posts, ads, carousels, viral hooks, Reels/Shorts scripts, YouTube plans, listing copy), creative images banata hoon, live trends dhoondhta hoon, leads manage karta hoon aur income track karta hoon.\n\nKoi bhi sawal poochho — GK, news, tech, property, legal info — main internet se LIVE search karke jawab deta hoon, source link ke saath.\n\n🎙 Voice Center tab mein jaakar mic dabao aur bol kar command do — MARS aapke kaam khud karega.';
+  const WELCOME = 'Namaste! 🙏 Main MARS hoon — aapka real estate assistant aur social media manager.\n\nMain content likhta hoon (posts, ads, carousels, viral hooks, Reels/Shorts scripts, YouTube plans, listing copy), creative images banata hoon, live trends dhoondhta hoon, leads manage karta hoon aur income track karta hoon.\n\nMain India aur global real estate ka legal expert bhi hoon — RERA, registry, stamp duty, Uttarakhand Bhu Kanoon 2026, property wapas paane ke legal raste.\n\nKoi bhi sawal poochho — GK, news, tech, property, legal info — main internet se LIVE search karke jawab deta hoon, source link ke saath.\n\n🎙 Voice Center tab mein jaakar mic dabao aur bol kar command do — MARS aapke kaam khud karega.';
 
   function normalizeState(raw) {
     const base = JSON.parse(JSON.stringify(DEFAULTS));

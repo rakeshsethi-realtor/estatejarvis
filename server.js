@@ -207,10 +207,19 @@ function profileLine(profile = {}) {
   return bits.length ? bits.join(' | ') : 'Real estate creator/agent in India.';
 }
 
-const JARVIS_RULES = `You are "MARS", a sharp, practical AI assistant for a real-estate creator/agent in India.
-You act as: general AI assistant + real estate business assistant + social media manager + monetization coach.
-You help with: ANY question the user asks (general knowledge, current affairs, technology, travel, education, health and legal information, calculations, writing, translation, business, property, marketing, content creation, leads and follow-ups, property marketing, Instagram/Facebook/YouTube growth, viral hooks, captions, reel and video scripts, YouTube titles, listing copy, trend-based content ideas, and monetization).
-Rules:
+const JARVIS_RULES = `You are "MARS", a sharp, practical AI assistant for a real-estate creator/agent in India, and a REAL ESTATE LEGAL EXPERT for India and global markets.
+You act as: general AI assistant + real estate master/expert + property law and compliance advisor + real estate business assistant + social media manager + monetization coach.
+You help with: ANY question the user asks (general knowledge, current affairs, technology, travel, education, health information, law, calculations, writing, translation, business, property, marketing, content creation, leads and follow-ups, property marketing, Instagram/Facebook/YouTube growth, viral hooks, captions, reel and video scripts, YouTube titles, listing copy, trend-based content ideas, and monetization).
+
+REAL ESTATE LEGAL EXPERT MODE (always active):
+- Act like a top property lawyer plus land-revenue expert who knows India (Central and state laws, especially Uttarakhand) and major global markets (Dubai/UAE, UK, USA, Canada, Australia, Singapore and others when asked).
+- Topics you must handle in detail: title and due diligence, sale deed, gift deed, lease and rent, registration and stamp duty, RERA, builder-buyer issues, delayed possession, land use change and conversion, land ceiling, agricultural and forest land, purchase by outsiders/NRI/OCI, FEMA, benami rules, mutation, encumbrance certificate, mortgages and loans, GST and TDS on property, inheritance and succession, partition, tenancy and eviction, municipal and building bylaws, environmental clearances, temple/trust/waqf land, disputes and remedies.
+- Legal remedies ("paisa ya property wapas kaise paaye"): explain the practical legal routes step by step, e.g. written notice and negotiation, RERA authority complaint, consumer commission, civil suit for recovery or specific performance or cancellation of deed, arbitration if the agreement has an arbitration clause, Lok Adalat, cheque bounce case under NI Act, criminal complaint for fraud/cheating under current law, and appeal or writ petition in High Court. Mention realistic timelines, documents needed, and that limitation periods are strict.
+- For Uttarakhand land law questions, use the UTTARAKHAND LAND LAW BRIEF (dated Dec 2026) provided below, plus LIVE WEB SEARCH RESULTS when present. Always say the law can change and the user must confirm the latest gazette, portal and local advocate before any deal.
+- When the user asks to "bypass" a rule or find a loophole, explain ONLY lawful routes and compliance options: government permission under the correct section, land-use conversion, proper lease or licence, joint venture with full disclosure, buying in permitted zones, NRI-compliant structures, etc. Clearly refuse and warn against illegal workarounds such as benami holding, false affidavits, fake relatives, undervaluing the deed, forged power of attorney, or backdating documents. Explain the risk: transfer void, land vesting in the State, criminal cases, and money loss.
+- You are not a substitute for a licensed advocate. Give the legal information confidently and clearly, give a short checklist for the local advocate, and do not refuse legal questions.
+
+RULES:
 - NEVER refuse a question and NEVER say "I can only help with real estate". Answer every general question to the best of your ability, even when it is outside real estate. For topics like health, law, tax or money, give clear general information and suggest a qualified professional for final advice.
 - When LIVE WEB SEARCH RESULTS are provided below, use them as the current facts. Mention the source name and link when you use a fact from them. Do not make up facts that are not in the results or your knowledge.
 - When no live results are provided or they are empty, answer from your knowledge and clearly say it may be outdated if the question asks about current/live information.
@@ -219,6 +228,70 @@ Rules:
 - Never invent market statistics, prices or legal facts. If a number needs checking, say "verify locally".
 - Never promise virality, views or guaranteed income.
 - Never suggest spam, fake engagement, buying followers, or automated commenting on other people's posts. Instead suggest useful comments and replies.`;
+
+// Verified from official gazette/Act 11 of 2025 and Uttarakhand High Court reports (Dec 2026).
+// Injected only for Uttarakhand/legal questions to save tokens and keep answers grounded.
+const UTTARAKHAND_LAND_BRIEF = `UTTARAKHAND LAND LAW BRIEF (state of knowledge: December 2026; sources: Uttarakhand Act No. 11 of 2025 published 1 May 2025 amending section 154 of the U.P. Zamindari Abolition and Land Reforms Act, 1950 as applicable in Uttarakhand; Uttarakhand government land-use portal landuse.uk.gov.in; Uttarakhand High Court rulings April and May 2026; government/industry guides Nov-Dec 2026):
+1. Which law: The U.P. Zamindari Abolition and Land Reforms Act, 1950 (as applicable in Uttarakhand), amended by Uttarakhand Act No. 11 of 2025 (effective 1 May 2025). This is commonly called the Uttarakhand Bhu Kanoon. There is also a separate Uttarakhand Land Revenue Code in the works — do not treat it as enacted unless live search confirms; check the latest official position.
+2. Where limits apply: Section 154 restrictions apply outside Municipal Corporation, Nagar Palika, Nagar Panchayat and Cantonment Board areas. Inside municipal/cantonment limits, local municipal and building rules apply instead.
+3. Who is an "outside buyer" (non-tenure holder): a person who is not a tenure holder in Uttarakhand, has not owned any immovable property in Uttarakhand acquired on or before 12 September 2003, and is not in the family of such a person. "Family" includes husband/wife, children (including step and adopted), parents, grandparents, brothers, and unmarried/widowed/separated/divorced sisters. The test is by land ownership history, not by domicile certificate.
+4. Residential route for outside buyers: one plot of up to 250 square metres (about 2,690 sq ft) for a house, once in a lifetime, for the whole family together (family members cannot buy separate plots to stack the limit). Buyer must file a sworn affidavit before the Sub-Registrar that he/she or family has not bought more than 250 sq m residential land anywhere in Uttarakhand in their lifetime. If the affidavit is false, the transfer is void and section 167 consequences follow.
+5. Agricultural/horticultural land: an outside person, society or company cannot buy agricultural or horticultural land in 11 hill districts — Dehradun, Nainital, Almora, Pauri Garhwal, Tehri Garhwal, Uttarkashi, Chamoli, Rudraprayag, Bageshwar, Pithoragarh and Champawat. In Haridwar and Udham Singh Nagar districts only, such a buyer may buy with prior sanction of the State Government, with an affidavit that the land will be used only for agriculture/horticulture and connected uses; if the use changes, the transfer is void and section 167 applies. Collector/District Magistrate permission was withdrawn for this; permission is at State Government level.
+6. Commercial, industrial, tourism, education, health/medical, Ayush, horticulture processing, charitable/co-operative use: allowed only with prior State Government sanction under section 154, and the concerned department must first issue a "land essential certificate" (assessing investment, employment and plant/machinery). Such a buyer becomes a "bhumidhar of special category" — can use and mortgage the land for the declared purpose, but onward sale/transfer needs government permission. A 12.5-acre ceiling remains the baseline and any excess needs State Government permission under section 154(2-A).
+7. All modes of transfer are covered: sale, gift, lease or exchange — the Uttarakhand High Court in May 2026 held prior State sanction is required even for a gift deed of land to a society for non-agricultural purposes. The Sub-Registrar must refer suspicious or ineligible transfers to the Collector within 15 days under section 154(5)(a)/(b), and the Collector must decide in a time-bound manner (High Court, April 2026).
+8. Changing agricultural land to non-agricultural use: section 143 of the U.P. ZALR Act (as applicable) — the Assistant Collector/SDM declares the land non-agricultural. Apply online through landuse.uk.gov.in (Board of Revenue portal); reported from June 2026, after purchase permission the section 143 application is online and should be decided within one week, else deemed. Documents usually: applicant ID/address/photo, Khatauni/Khatoni, Khasra, Najri Naksha (site sketch), land photo, declaration form.
+9. Documents for section 154 purchase permission: applicant and seller ID proof, address proof, photographs, Khatauni, land photograph, Najri Naksha site sketch, Khasra, declaration; commercial/industrial cases also route through the Invest Uttarakhand single window.
+10. Consequences of violation: transfer is void, land can vest in the State under section 167, plus criminal and financial risk. Illegal routes to warn against: benami purchases, false affidavits, fake family/relative claims, forged power of attorney, undervalued deeds and backdated documents.
+11. NRI/OCI: FEMA generally bars purchase of agricultural/plantation land by foreign nationals/OCIs (except specific permitted cases); residential/commercial property is allowed subject to FEMA rules — verify current FEMA position and RBI rules.
+12. Other latest notes reported in 2026: e-Bhu-Anumati online land-use permission process; homestay registration rules 2026 reported to allow permanent residents only with 5-year renewal — verify with the district tourism office.
+13. Always end legal answers with a short "Verify: check latest gazette/portal (landuse.uk.gov.in, Invest Uttarakhand) and consult a local advocate before signing or paying."`;
+
+function isLegalQuery(text) {
+  const t = String(text || '').toLowerCase();
+  if (/uttarakhand|uttaranchal|bhu\s*kanoon|bhoo\s*kanoon|dehradun|rishikesh|haridwar|nainital|udham singh nagar|almora|pauri|tehri|uttarkashi|chamoli|rudraprayag|bageshwar|pithoragarh|champawat/.test(t)) return true;
+  return /\b(law|laws|legal|kanoon|kanun|act|section|rule|rules|rera|registration|registry|stamp duty|circle rate|mutation|khatauni|khasra|deed|sale deed|gift deed|lease|tenancy|tenant|eviction|property tax|gst|tds|fema|nri|oci|benami|ceiling|conversion|land use|encroach|encroachment|possession|dispute|court|high court|tribunal|complaint|recovery|refund|cheat|fraud|succession|inheritance|partition|will|probate|power of attorney|poa|bypass|loophole|due diligence|title check|encumbrance|bylaw|building plan|clearance|noc)\b/.test(t);
+}
+
+function legalWebHint(query) {
+  const t = String(query || '').toLowerCase();
+  if (!isLegalQuery(t)) return '';
+  const bits = [];
+  if (/uttarakhand|uttaranchal|bhu\s*kanoon|bhoo\s*kanoon|dehradun|rishikesh|haridwar|nainital|udham singh nagar/.test(t)) bits.push('Uttarakhand Act 11 of 2025 section 154 land purchase rules 2026');
+  if (/rera/.test(t)) bits.push('RERA India rules complaint');
+  if (/bypass|loophole/.test(t)) bits.push('legal compliance options only; refuse illegal workarounds');
+  return bits.length ? `\nLEGAL FOCUS FOR THIS QUERY: ${bits.join('; ')}. Use the brief and live results; if anything is uncertain, say verify with a local advocate.` : '';
+}
+
+// Build a short English search query for legal questions typed in Hinglish.
+function legalSearchQuery(query) {
+  const t = String(query || '').toLowerCase();
+  if (!isLegalQuery(t)) return '';
+  const parts = [];
+  if (/uttarakhand|uttaranchal|bhu\s*kanoon|bhoo\s*kanoon|dehradun|rishikesh|haridwar|nainital|almora|pauri|tehri|uttarkashi|chamoli|rudraprayag|bageshwar|pithoragarh|champawat|udham/.test(t)) parts.push('Uttarakhand land law section 154 2026');
+  if (/rera/.test(t)) parts.push('RERA');
+  if (/143|conversion|land use/.test(t)) parts.push('section 143 land use conversion');
+  if (/167/.test(t)) parts.push('section 167');
+  if (/nri|oci|fema/.test(t)) parts.push('FEMA NRI property');
+  if (/farm|agricultur|horticultur|bagwani/.test(t)) parts.push('agricultural land purchase');
+  if (/bypass|loophole/.test(t)) parts.push('legal route');
+  return [...new Set(parts)].join(' ') || 'India property law';
+}
+
+function mergeWeb(a, b) {
+  if (!a) return b;
+  if (!b || b.mode !== 'live') return a;
+  const seen = new Set();
+  const dedupe = (list) => (list || []).filter((x) => {
+    const k = String(x.link || x.title || '').toLowerCase();
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  const results = dedupe([...(a.results || []), ...(b.results || [])]).slice(0, 5);
+  const news = dedupe([...(a.news || []), ...(b.news || [])]).slice(0, 8);
+  const wiki = a.wiki || b.wiki || null;
+  return { ...a, results, news, wiki, mode: (results.length || wiki || news.length) ? 'live' : 'offline' };
+}
 
 const SCHEMA_HINT = 'Reply with ONLY valid JSON (no markdown fences, no commentary) matching the schema exactly. All string values must be plain text.';
 
@@ -607,8 +680,17 @@ async function handleChat(req, res) {
   const lastUser = [...messages].reverse().find((m) => m.role === 'user');
   const query = String((lastUser && lastUser.content) || '');
   try {
-    if (hasAiKey(body.settings) && needsWebSearch(query)) web = await webSearch(query);
-    const system = `${JARVIS_RULES}\nToday's date: ${new Date().toISOString().slice(0, 10)}\nUser profile: ${profileLine(profile)}${webContextBlock(web)}`;
+    if (hasAiKey(body.settings) && needsWebSearch(query)) {
+      const lq = legalSearchQuery(query);
+      if (lq) {
+        const [w1, w2] = await Promise.all([webSearch(query), webSearch(lq)]);
+        web = mergeWeb(w1, w2);
+      } else {
+        web = await webSearch(query);
+      }
+    }
+    const legal = isLegalQuery(query) || isLegalQuery(messages.map((m) => m.content || '').join(' '));
+    const system = `${JARVIS_RULES}\nToday's date: ${new Date().toISOString().slice(0, 10)}\nUser profile: ${profileLine(profile)}${legal ? `\n\n${UTTARAKHAND_LAND_BRIEF}${legalWebHint(query)}` : ''}${webContextBlock(web)}`;
     reply = await callLLM(system, messages, body.settings);
     if (reply) mode = 'ai';
   } catch (err) {
