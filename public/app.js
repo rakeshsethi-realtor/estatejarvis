@@ -1,4 +1,4 @@
-/* EstateJarvis frontend — vanilla JS PWA, data stored in localStorage on this device */
+/* MARS frontend — vanilla JS PWA, data stored in localStorage on this device */
 (() => {
   'use strict';
 
@@ -19,7 +19,8 @@
 
   const TYPE_LABELS = {
     post: 'Post', hooks: 'Hooks', reel: 'Reel/Short', youtube: 'YouTube video', listing: 'Listing',
-    hashtags: 'Hashtags', followup: 'Follow-up', reply: 'Reply', ideas: 'Content plan'
+    hashtags: 'Hashtags', followup: 'Follow-up', reply: 'Reply', ideas: 'Content plan',
+    ad: 'Ad', carousel: 'Carousel'
   };
   const LEAD_STATUSES = [
     ['new', 'New'], ['contacted', 'Contacted'], ['visit', 'Site visit'],
@@ -43,6 +44,7 @@
     library: [], leads: [], revenue: [], chat: [], checks: {}, fired: {},
     aiLive: false
   };
+  // Storage key is kept as the old name so existing device data stays after the MARS rename.
   const KEY = 'estatejarvis_v1';
 
   function normalizeState(raw) {
@@ -82,6 +84,7 @@
   const followups = {};
   let installPrompt = null;
   let lastMarket = null;
+  let creativeData = [];
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage full */ }
@@ -153,6 +156,7 @@
     if (name === 'money') renderMoney();
     if (name === 'settings') fillSettings();
     if (name === 'jarvis') scrollChat();
+    if (name === 'voice') { const vl = $('#voiceLog'); if (vl) vl.scrollTop = vl.scrollHeight; }
     window.scrollTo(0, 0);
   }
 
@@ -171,7 +175,7 @@
     log.innerHTML = S.chat.map((m) => {
       if (m.role === 'user') return `<div class="msg user">${esc(m.content)}</div>`;
       return `<div class="msg assistant ${m.mode === 'demo' ? 'demo' : ''}">${esc(m.content)}${m.mode === 'demo' ? '<span class="tag">Demo mode — add an AI key in Settings for full AI answers</span>' : ''}</div>`;
-    }).join('') + '<div id="chatTyping" class="msg assistant hidden">Jarvis soch raha hai…</div>';
+    }).join('') + '<div id="chatTyping" class="msg assistant hidden">MARS soch raha hai…</div>';
     scrollChat();
   }
 
@@ -182,8 +186,9 @@
   let chatBusy = false;
   async function sendChat(text) {
     text = String(text || '').trim();
-    if (!text || chatBusy) return;
+    if (!text || chatBusy) return '';
     chatBusy = true;
+    let replyText = '';
     S.chat.push({ role: 'user', content: text });
     save();
     renderChat();
@@ -195,6 +200,7 @@
         settings: S.settings,
         profile: S.profile
       });
+      replyText = res.reply;
       S.chat.push({ role: 'assistant', content: res.reply, mode: res.mode });
       if (res.mode === 'ai') S.aiLive = true;
       S.chat = S.chat.slice(-60);
@@ -202,12 +208,14 @@
       renderChat();
       if (res.error) toast('AI error — template answer shown');
     } catch (e) {
-      S.chat.push({ role: 'assistant', content: 'Network error: ' + e.message + '\n\nCheck that the server is running and try again.', mode: 'demo' });
+      replyText = 'Network error: ' + e.message + '\n\nCheck that the server is running and try again.';
+      S.chat.push({ role: 'assistant', content: replyText, mode: 'demo' });
       save();
       renderChat();
     } finally {
       chatBusy = false;
     }
+    return replyText;
   }
 
   /* ----------------------------- Studio ----------------------------- */
@@ -253,8 +261,11 @@
 
   function renderResult(res) {
     const box = $('#studioResult');
+    creativeData = [];
+    const cb = $('#creativeBox');
+    if (cb) cb.innerHTML = '';
     if (!res) {
-      box.innerHTML = '<div class="empty">Fill the form and tap Generate. Jarvis will write hooks, captions, scripts, hashtags and more.</div>';
+      box.innerHTML = '<div class="empty">Fill the form and tap Generate. MARS will write hooks, captions, scripts, ads, carousels, hashtags and more.</div>';
       return;
     }
     lastResult = res.result;
@@ -268,6 +279,7 @@
       <div class="row wrap">
         <button class="btn" data-action="copy-last">Copy</button>
         <button class="btn" data-action="share-last">Share</button>
+        <button class="btn" data-action="make-creative">🎨 Creative image</button>
         <button class="btn primary" data-action="save-last">Save to Planner</button>
       </div>`;
   }
@@ -292,7 +304,7 @@
     generating = true;
     const btn = $('#genBtn');
     btn.disabled = true;
-    btn.textContent = '⏳ Jarvis likh raha hai…';
+    btn.textContent = '⏳ MARS likh raha hai…';
     try {
       const res = await api('/api/llm/generate', { type, input, settings: S.settings, profile: S.profile });
       lastMeta = { topic: topic || 'Content', type, platform: input.platform };
@@ -304,7 +316,7 @@
     } finally {
       generating = false;
       btn.disabled = false;
-      btn.textContent = '⚡ Generate with Jarvis';
+      btn.textContent = '⚡ Generate with MARS';
     }
   }
 
@@ -375,7 +387,7 @@
           toast(`Post karne ka time: ${it.title}`);
           try {
             if ('Notification' in window && Notification.permission === 'granted') {
-              new Notification('EstateJarvis — post time!', { body: it.title });
+              new Notification('MARS — post time!', { body: it.title });
             }
           } catch (e) { /* ignore */ }
         }
@@ -509,7 +521,7 @@
     </div>
     <div class="row wrap" style="margin-top:10px">
       <button class="btn" data-action="market-news">📈 News dekho</button>
-      <button class="btn" data-action="market-ask">🧠 Jarvis se poocho</button>
+      <button class="btn" data-action="market-ask">🧠 MARS se poocho</button>
     </div>
     <p class="muted small" style="margin-bottom:0">⚠️ ${esc(d.disclaimer || '')}</p>
   </div>`;
@@ -583,7 +595,7 @@
     const lead = S.leads.find((l) => l.id === id);
     if (!lead || followBusy[id]) return;
     followBusy[id] = true;
-    followups[id] = 'Jarvis likh raha hai…';
+    followups[id] = 'MARS likh raha hai…';
     renderLeads();
     try {
       const res = await api('/api/llm/generate', {
@@ -725,7 +737,7 @@
     const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `estatejarvis-backup-${todayStr()}.json`;
+    a.download = `mars-backup-${todayStr()}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -754,6 +766,548 @@
     reader.readAsText(file);
   }
 
+  /* ----------------------------- Creatives (ad / carousel images) ----------------------------- */
+
+  function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+    const words = String(text || '').split(/\s+/).filter(Boolean);
+    let line = '';
+    const lines = [];
+    for (const w of words) {
+      const test = line ? line + ' ' + w : w;
+      if (ctx.measureText(test).width > maxWidth && line) {
+        lines.push(line);
+        line = w;
+      } else {
+        line = test;
+      }
+    }
+    if (line) lines.push(line);
+    const max = maxLines || 99;
+    const cut = lines.slice(0, max);
+    if (lines.length > max) cut[cut.length - 1] = cut[cut.length - 1].slice(0, -1) + '…';
+    cut.forEach((l, i) => ctx.fillText(l, x, y + i * lineHeight));
+    return y + cut.length * lineHeight;
+  }
+
+  function makeSlideCanvas({ tag, heading, body, footer, brand }) {
+    const c = document.createElement('canvas');
+    c.width = 1080;
+    c.height = 1350;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 1080, 1350);
+    g.addColorStop(0, '#070b14');
+    g.addColorStop(1, '#16294a');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 1080, 1350);
+    ctx.fillStyle = 'rgba(56,225,255,0.16)';
+    ctx.beginPath(); ctx.arc(960, 120, 260, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(245,185,66,0.14)';
+    ctx.beginPath(); ctx.arc(120, 1240, 300, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#38e1ff';
+    ctx.fillRect(80, 96, 96, 10);
+    ctx.fillStyle = '#8fa5c4';
+    ctx.font = '600 36px Segoe UI, Arial, sans-serif';
+    ctx.fillText(String(brand || 'MARS').slice(0, 34), 80, 170);
+    if (tag) {
+      ctx.fillStyle = '#f5b942';
+      ctx.font = '700 32px Segoe UI, Arial, sans-serif';
+      ctx.fillText(String(tag).toUpperCase().slice(0, 48), 80, 248);
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 82px Segoe UI, Arial, sans-serif';
+    const y = wrapCanvasText(ctx, heading, 80, 370, 920, 96, 5);
+    if (body) {
+      ctx.fillStyle = '#cfe0f7';
+      ctx.font = '400 46px Segoe UI, Arial, sans-serif';
+      wrapCanvasText(ctx, body, 80, Math.max(y + 50, 580), 920, 62, 8);
+    }
+    if (footer) {
+      ctx.fillStyle = 'rgba(56,225,255,0.16)';
+      ctx.fillRect(0, 1140, 1080, 210);
+      ctx.fillStyle = '#38e1ff';
+      ctx.font = '700 40px Segoe UI, Arial, sans-serif';
+      wrapCanvasText(ctx, footer, 80, 1228, 920, 52, 2);
+    }
+    return c;
+  }
+
+  function buildCreatives() {
+    const res = lastResult;
+    if (!res) return [];
+    const brand = S.profile.brand || 'MARS';
+    const type = lastMeta ? lastMeta.type : 'post';
+    const topic = lastMeta ? lastMeta.topic : '';
+    const out = [];
+    if (type === 'carousel' && Array.isArray(res.slides) && res.slides.length) {
+      const total = res.slides.length;
+      res.slides.forEach((s, i) => {
+        const heading = typeof s === 'object' && s ? (s.heading || s.title || '') : String(s || '');
+        const body = typeof s === 'object' && s ? (s.body || s.text || '') : '';
+        const footer = i === total - 1 ? (res.cta || '') : '';
+        out.push({ name: `mars-carousel-${i + 1}.png`, canvas: makeSlideCanvas({ tag: `Slide ${i + 1}/${total}`, heading, body, footer, brand }) });
+      });
+    } else if (type === 'ad') {
+      out.push({
+        name: 'mars-ad.png',
+        canvas: makeSlideCanvas({
+          tag: 'Ad creative',
+          heading: res.headline || topic || 'Property Offer',
+          body: res.offer || res.imageText || res.primaryText || '',
+          footer: res.cta || '',
+          brand
+        })
+      });
+    } else if (type === 'hooks' && Array.isArray(res.hooks) && res.hooks.length) {
+      res.hooks.slice(0, 3).forEach((h, i) => {
+        out.push({ name: `mars-hook-${i + 1}.png`, canvas: makeSlideCanvas({ tag: `Hook ${i + 1}`, heading: h, body: '', footer: res.bestHook ? 'Best hook' : '', brand }) });
+      });
+    } else {
+      const heading = res.title || res.hook || topic || 'Property Update';
+      const body = res.priceLine || res.hook || (Array.isArray(res.highlights) ? res.highlights.slice(0, 3).join(' • ') : '') || '';
+      out.push({
+        name: 'mars-creative.png',
+        canvas: makeSlideCanvas({ tag: TYPE_LABELS[type] || 'Creative', heading, body, footer: res.cta || '', brand })
+      });
+    }
+    return out;
+  }
+
+  function downloadDataUrl(name, url) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function creativeCaption() {
+    if (!lastResult) return '';
+    const r = lastResult;
+    const tags = Array.isArray(r.hashtags) ? r.hashtags.join(' ') : '';
+    const base = r.caption || r.primaryText || plainText(r);
+    return tags && !String(base).includes(tags) ? `${base}\n\n${tags}` : String(base);
+  }
+
+  function renderCreativeBox() {
+    const box = $('#creativeBox');
+    if (!box) return;
+    const items = buildCreatives().map((it) => ({ name: it.name, dataUrl: it.canvas.toDataURL('image/png') }));
+    creativeData = items;
+    if (!items.length) {
+      box.innerHTML = '<div class="panel"><div class="empty">Pehle content generate karo, phir creative image banegi.</div></div>';
+      return;
+    }
+    box.innerHTML = `<div class="panel">
+      <h3>🎨 Ready-to-post creative images</h3>
+      <p class="muted small">PNG (1080×1350). Download karo, phir Instagram / YouTube / Facebook app se post karo. Caption copy karke paste karo.</p>
+      <div class="creative-grid">${items.map((it, i) => `<div class="creative-card">
+        <img src="${it.dataUrl}" alt="${esc(it.name)}">
+        <button class="btn" data-action="creative-download" data-index="${i}">⬇ Download PNG</button>
+      </div>`).join('')}</div>
+      <div class="row wrap">
+        ${items.length > 1 ? `<button class="btn primary" data-action="creative-download-all">⬇ Download all ${items.length} slides</button>` : ''}
+        <button class="btn" data-action="creative-copy-caption">📋 Copy caption</button>
+        <button class="btn" data-action="creative-share">📤 Share caption</button>
+      </div>
+    </div>`;
+  }
+
+  /* ----------------------------- Voice Center ----------------------------- */
+
+  let voiceRec = null;
+  let voiceListening = false;
+  let voiceFlow = null;
+  let voiceBusy = false;
+
+  const NUM_WORDS = {
+    ek: 1, do: 2, teen: 3, char: 4, chaar: 4, panch: 5, paanch: 5, chhe: 6, che: 6, chhah: 6,
+    saat: 7, aath: 8, nau: 9, das: 10, bees: 20, pachas: 50, pachaas: 50, sau: 100, so: 100,
+    hazaar: 1000, hazar: 1000, hajar: 1000, thousand: 1000, lakh: 100000, lac: 100000, crore: 10000000
+  };
+
+  function parseAmount(text) {
+    const raw = String(text || '').toLowerCase();
+    const digits = raw.replace(/[,₹\s]/g, '').match(/\d+(?:\.\d+)?/);
+    if (digits) {
+      let n = Number(digits[0]);
+      if (/lakh|lac|crore/.test(raw)) n *= /crore/.test(raw) ? 10000000 : 100000;
+      else if (/hazaar|hazar|hajar|thousand|\dk\b|k\b/.test(raw)) n *= 1000;
+      return n;
+    }
+    let total = 0;
+    let cur = 0;
+    raw.split(/\s+/).forEach((w) => {
+      const v = NUM_WORDS[w];
+      if (v == null) return;
+      if (v >= 100) {
+        cur = (cur || 1) * v;
+        if (v >= 1000) { total += cur; cur = 0; }
+      } else {
+        cur += v;
+      }
+    });
+    return total + cur;
+  }
+
+  function voiceLog(role, text) {
+    const log = $('#voiceLog');
+    if (!log) return;
+    const empty = log.querySelector('.empty');
+    if (empty) empty.remove();
+    const div = document.createElement('div');
+    div.className = 'voice-msg ' + role;
+    div.textContent = (role === 'user' ? '🗣 ' : '🤖 ') + text;
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function voiceClean(text) {
+    return String(text || '').replace(/[#*_`>]/g, '').replace(/\s+/g, ' ').trim();
+  }
+
+  function voiceSpeak(text) {
+    const box = $('#voiceSpeak');
+    if (!box || !box.checked || !('speechSynthesis' in window)) return;
+    const clean = voiceClean(text).slice(0, 500);
+    if (!clean) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = ($('#voiceLang') && $('#voiceLang').value) || 'hi-IN';
+      u.rate = 1;
+      window.speechSynthesis.speak(u);
+    } catch (e) { /* ignore */ }
+  }
+
+  function voiceSay(text) {
+    voiceLog('bot', text);
+    voiceSpeak(text);
+  }
+
+  function voiceSetStatus(msg, on) {
+    const el = $('#voiceStatus');
+    if (el) el.textContent = msg;
+    const btn = $('#voiceMic');
+    if (btn) btn.classList.toggle('rec', Boolean(on));
+  }
+
+  function voiceStop() {
+    voiceListening = false;
+    if (voiceRec) { try { voiceRec.stop(); } catch (e) { /* ignore */ } }
+    voiceSetStatus('Mic band hai — dabao aur bolo', false);
+  }
+
+  function voiceStart() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      toast('Voice input is not supported in this browser');
+      voiceSetStatus('Ye browser voice support nahi karta. Chrome / Edge / Android Chrome use karo.', false);
+      return;
+    }
+    if (voiceListening && voiceRec) { voiceStop(); return; }
+    try {
+      voiceRec = new SR();
+      voiceRec.lang = ($('#voiceLang') && $('#voiceLang').value) || 'hi-IN';
+      voiceRec.interimResults = true;
+      voiceRec.continuous = false;
+      voiceRec.maxAlternatives = 1;
+      voiceListening = true;
+      let finalText = '';
+      voiceSetStatus('Sun raha hoon… bolo', true);
+      voiceRec.onresult = (ev) => {
+        let interim = '';
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const r = ev.results[i];
+          if (r.isFinal) finalText += r[0].transcript + ' ';
+          else interim += r[0].transcript;
+        }
+        if (finalText.trim()) voiceSetStatus('Command: ' + finalText.trim(), true);
+        else if (interim) voiceSetStatus('Sun raha hoon… ' + interim, true);
+      };
+      voiceRec.onerror = (ev) => {
+        const err = ev && ev.error;
+        if (err === 'not-allowed' || err === 'service-not-allowed') toast('Mic permission chahiye');
+        else if (err !== 'no-speech' && err !== 'aborted') toast('Voice error — dobara try karo');
+      };
+      voiceRec.onend = () => {
+        voiceListening = false;
+        voiceSetStatus('Mic band hai — dabao aur bolo', false);
+        const text = finalText.trim();
+        if (text) runVoiceCommand(text);
+      };
+      voiceRec.start();
+    } catch (e) {
+      voiceListening = false;
+      voiceSetStatus('Mic start nahi hua — dobara try karo', false);
+    }
+  }
+
+  function parseTabCommand(t) {
+    if (!/(kholo|khol do|open|jao|show|dikhao)/.test(t)) return null;
+    if (/\bvoice\b|\bmic\b|awaaz/.test(t)) return 'voice';
+    if (/setting/.test(t)) return 'settings';
+    if (/planner|library/.test(t)) return 'planner';
+    if (/studio|creative|content/.test(t)) return 'studio';
+    if (/trend|news/.test(t)) return 'trends';
+    if (/market|stock|share bazar/.test(t)) return 'market';
+    if (/lead/.test(t)) return 'leads';
+    if (/money|income|kamai|paisa/.test(t)) return 'money';
+    if (/chat|mars|jarvis|home/.test(t)) return 'jarvis';
+    return null;
+  }
+
+  function parseContentCommand(t, raw) {
+    if (!/(banao|bana do|bana|likho|likh do|make|create|generate|\bdo\b|dedo|de do)/.test(t)) return null;
+    let type = null;
+    if (/content plan|7 din|7 day|weekly plan|hafte ka plan|calendar/.test(t)) type = 'ideas';
+    else if (/\b(ad|ads|advert|advertisement|ad creative|promo)\b/.test(t)) type = 'ad';
+    else if (/carousel|carousal|karausel|carasol|slide/.test(t)) type = 'carousel';
+    else if (/youtube|long video/.test(t)) type = 'youtube';
+    else if (/reel|short|video|script/.test(t)) type = 'reel';
+    else if (/hook/.test(t)) type = 'hooks';
+    else if (/listing|property promotion/.test(t)) type = 'listing';
+    else if (/hashtag/.test(t)) type = 'hashtags';
+    else if (/post|caption|instagram|facebook|insta/.test(t)) type = 'post';
+    else return null;
+    let topic = String(raw || t)
+      .replace(/\b(please|plz|mujhe|mere liye|mera|meri|ek|aaj ke liye|aaj|ka|ki|ke|ke liye|liye|banao|bana do|bana|likho|likh do|make|create|generate|do|dedo|de do)\b/gi, ' ')
+      .replace(/\b(instagram|facebook|insta|youtube|reel|shorts|short|video|script|post|caption|ad|ads|advert|advertisement|creative|promo|carousel|carousal|karausel|carasol|slide|slides|hooks|hook|listing|promotion|content|plan|hashtag|hashtags)\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!topic) topic = [S.profile.niche || 'real estate', S.profile.city || ''].join(' ').trim();
+    return { type, topic };
+  }
+
+  const MKT_ALIAS = [
+    [/bank ?nifty/, '^NSEBANK'], [/nifty/, '^NSEI'], [/bitcoin|btc/, 'BTC-USD'], [/ethereum|\beth\b/, 'ETH-USD'],
+    [/reliance/, 'RELIANCE.NS'], [/\btcs\b/, 'TCS.NS'], [/infosys|infy/, 'INFY.NS'], [/hdfc/, 'HDFCBANK.NS'],
+    [/\bsbi\b/, 'SBIN.NS'], [/tata motors/, 'TATAMOTORS.NS']
+  ];
+
+  function parseMarketSymbol(text) {
+    const t = String(text || '').toLowerCase();
+    for (const [re, sym] of MKT_ALIAS) if (re.test(t)) return sym;
+    const m = String(text || '').toUpperCase().match(/\b(\^[A-Z0-9]+|[A-Z0-9]+\.(?:NS|BO)|[A-Z0-9]+-USD)\b/);
+    return m ? m[1] : '';
+  }
+
+  async function handleLeadFlow(text) {
+    const f = voiceFlow;
+    const skip = /^(skip|nahi|na|chhodo|kuch nahi|pata nahi)$/i.test(text.trim()) || /\bskip\b/i.test(text);
+    if (f.step === 'name') {
+      if (skip) return voiceSay('Naam ke bina lead nahi ban sakta. Naam bolo, ya "cancel" bolo.');
+      f.data.name = text.trim().replace(/\b(mera naam|naam|hai)\b/gi, ' ').replace(/\s+/g, ' ').trim() || text.trim();
+      f.step = 'phone';
+      return voiceSay(`Theek hai ${f.data.name}. Phone number bolo, ya skip bolo.`);
+    }
+    if (f.step === 'phone') {
+      if (!skip) {
+        const digits = text.replace(/\D/g, '');
+        if (digits.length < 10) return voiceSay('Phone number samajh nahi aaya. 10 digit number bolo, ya skip bolo.');
+        f.data.phone = digits.slice(-10);
+      }
+      f.step = 'requirement';
+      return voiceSay('Requirement bolo, jaise 2BHK Noida. Ya skip bolo.');
+    }
+    if (f.step === 'requirement') {
+      if (!skip) f.data.requirement = text.trim();
+      f.step = 'budget';
+      return voiceSay('Budget bolo, jaise 50 lakh. Ya skip bolo.');
+    }
+    if (!skip) f.data.budget = text.trim();
+    S.leads.unshift({
+      id: uid(), name: f.data.name, phone: f.data.phone || '', requirement: f.data.requirement || '',
+      budget: f.data.budget || '', source: 'Other', notes: 'Voice Center se add kiya', status: 'new',
+      createdAt: new Date().toISOString()
+    });
+    const name = f.data.name;
+    voiceFlow = null;
+    save(); renderLeads();
+    voiceSay(`Lead add ho gaya: ${name}. Lead Desk mein dekh lo.`);
+  }
+
+  async function handleIncomeFlow(text) {
+    const f = voiceFlow;
+    if (f.step === 'amount') {
+      const amt = parseAmount(text);
+      if (!amt || amt <= 0) return voiceSay('Amount samajh nahi aaya. Sirf number bolo, jaise 5000.');
+      f.data.amount = amt;
+      f.step = 'note';
+      return voiceSay(`${inr(amt)} theek hai. Income ka source ya note bolo, jaise commission, YouTube, sponsored. Ya skip bolo.`);
+    }
+    const skip = /^(skip|nahi|na|chhodo|kuch nahi)$/i.test(text.trim()) || /\bskip\b/i.test(text);
+    const note = skip ? '' : text.trim();
+    const lt = note.toLowerCase();
+    let source = 'Other';
+    if (/commission|deal/.test(lt)) source = 'Property commission';
+    else if (/youtube|adsense|ad sense/.test(lt)) source = 'YouTube AdSense';
+    else if (/affiliate/.test(lt)) source = 'Affiliate';
+    else if (/sponsor/.test(lt)) source = 'Sponsored post';
+    else if (/promotion|paid/.test(lt)) source = 'Paid property promotion';
+    else if (/consult/.test(lt)) source = 'Consultation';
+    else if (/product|course|ebook|guide/.test(lt)) source = 'Digital product';
+    S.revenue.unshift({ id: uid(), source, amount: f.data.amount, date: todayStr(), note });
+    const amt = f.data.amount;
+    voiceFlow = null;
+    save(); renderMoney();
+    voiceSay(`${inr(amt)} income add ho gayi — ${source}.`);
+  }
+
+  function voiceStatsSummary() {
+    const total = S.leads.length;
+    const active = S.leads.filter((l) => ['new', 'contacted', 'visit', 'negotiation'].includes(l.status)).length;
+    const closed = S.leads.filter((l) => l.status === 'closed').length;
+    const month = thisMonthStr();
+    const monthTotal = S.revenue.filter((r) => String(r.date || '').startsWith(month)).reduce((a, r) => a + Number(r.amount || 0), 0);
+    const due = S.library.filter((it) => it.status === 'due').length;
+    return `Aapke paas ${total} lead hain — ${active} active, ${closed} closed. Is mahine ki kamai ${inr(monthTotal)}. ${due ? due + ' post ka time ho gaya hai.' : 'Koi post due nahi hai.'}`;
+  }
+
+  async function startVoiceFlow(type) {
+    if (type === 'lead') {
+      voiceFlow = { type: 'lead', step: 'name', data: {} };
+      voiceSay('Naya lead add kar raha hoon. Buyer ka naam bolo.');
+    } else if (type === 'income') {
+      voiceFlow = { type: 'income', step: 'amount', data: {} };
+      voiceSay('Income add kar raha hoon. Amount bolo, jaise 5000 ya paanch hazaar.');
+    } else if (type === 'idea') {
+      voiceFlow = { type: 'idea', step: 'text', data: {} };
+      voiceSay('Content idea bolo.');
+    }
+  }
+
+  async function runVoiceCommand(raw) {
+    const original = String(raw || '').trim();
+    if (!original) return;
+    if (voiceBusy) {
+      voiceLog('bot', 'Ek kaam chal raha hai — thoda ruko.');
+      return;
+    }
+    voiceBusy = true;
+    voiceLog('user', original);
+    const t = original.toLowerCase();
+    try {
+      if (/^(cancel|ruko|band karo|chhodo|stop|cancel karo)$/.test(t) || /\bcancel\b/.test(t)) {
+        if (voiceFlow) {
+          voiceFlow = null;
+          voiceSay('Theek hai, cancel kar diya.');
+          return;
+        }
+      }
+      if (/^(mic band|sunna band|stop listening)/.test(t)) {
+        voiceStop();
+        voiceSay('Mic band kar diya.');
+        return;
+      }
+
+      if (voiceFlow) {
+        if (voiceFlow.type === 'lead') return await handleLeadFlow(original);
+        if (voiceFlow.type === 'income') return await handleIncomeFlow(original);
+        const v = original.trim();
+        S.library.unshift({ id: uid(), title: v.slice(0, 80), type: 'post', platform: 'Instagram', status: 'idea', text: v, scheduleAt: '', createdAt: new Date().toISOString() });
+        voiceFlow = null;
+        save(); renderLibrary();
+        voiceSay('Idea Planner mein add ho gaya.');
+        return;
+      }
+
+      const tab = parseTabCommand(t);
+      if (tab) {
+        if (tab === 'planner') {
+          showTab('studio'); showSub('library');
+          voiceSay('Planner khol diya.');
+        } else {
+          showTab(tab);
+          const names = { voice: 'Voice Center', settings: 'Settings', studio: 'Studio', trends: 'Trends', market: 'Market', leads: 'Lead Desk', money: 'Money', jarvis: 'MARS chat' };
+          voiceSay((names[tab] || 'Tab') + ' khol diya.');
+        }
+        return;
+      }
+
+      if (/\b(lead add|naya lead|new lead|lead banao|lead daalo)\b/.test(t) || /lead.*(add karo|daalo)/.test(t)) {
+        return await startVoiceFlow('lead');
+      }
+      if (/\b(income add|kamai add|income daalo|paisa add)\b/.test(t) || /income.*(add karo|daalo)/.test(t)) {
+        return await startVoiceFlow('income');
+      }
+      if (/\b(idea add|idea daalo|naya idea)\b/.test(t)) {
+        return await startVoiceFlow('idea');
+      }
+
+      if (/lead.*(batao|summary|dikhao|kitne)|kitne lead|mere leads/.test(t)) {
+        return voiceSay(voiceStatsSummary());
+      }
+      if (/(kamai|income|revenue).*(batao|kitna|kitni|summary)|is mahine/.test(t)) {
+        const month = thisMonthStr();
+        const monthTotal = S.revenue.filter((r) => String(r.date || '').startsWith(month)).reduce((a, r) => a + Number(r.amount || 0), 0);
+        const allTotal = S.revenue.reduce((a, r) => a + Number(r.amount || 0), 0);
+        return voiceSay(`Is mahine ki kamai ${inr(monthTotal)} hai. Total ab tak ${inr(allTotal)}.`);
+      }
+      if (/^(summary|status|report|poora status)/.test(t)) {
+        return voiceSay(voiceStatsSummary());
+      }
+
+      const content = parseContentCommand(t, original);
+      if (content) {
+        $('#stType').value = content.type;
+        $('#stTopic').value = content.topic;
+        $('#stDetails').value = '';
+        $('#stLang').value = S.profile.language || 'Hinglish';
+        showTab('studio');
+        showSub('create');
+        voiceSay('Theek hai, ' + (TYPE_LABELS[content.type] || 'content') + ' bana raha hoon…');
+        await runGenerate();
+        if (lastResult) {
+          voiceLog('bot', 'Content ready — Studio mein dikh raha hai. Creative image ke liye "🎨 Creative image" button dabao.');
+          voiceSpeak('Content ready hai. Studio mein dekh lo.');
+        } else {
+          voiceSay('Content nahi bana. Topic dobara bolo.');
+        }
+        return;
+      }
+
+      if (/(trend|news)/.test(t) && /(dekho|dhoondo|search|batao|dikhao)/.test(t)) {
+        const q = original.replace(/\b(trends?|news|dekho|dhoondo|search|batao|dikhao|ke|ka|ki|liye|please|mujhe)\b/gi, ' ').replace(/\s+/g, ' ').trim() || 'real estate India';
+        $('#trendQ').value = q;
+        showTab('trends');
+        await searchTrends(q, $('#trendCity').value);
+        voiceSay('Trends khol diye. Kisi story par "Make content" dabao.');
+        return;
+      }
+
+      if (/(market|stock|nifty|bank ?nifty|bitcoin|ethereum|reliance|tcs|analy)/.test(t)) {
+        const sym = parseMarketSymbol(original);
+        if (sym) {
+          $('#mktSymbol').value = sym;
+          showTab('market');
+          await analyzeMarket(sym, $('#mktInterval').value);
+          if (lastMarket) {
+            const m = lastMarket;
+            const sig = (SIGNALS[m.signal] || SIGNALS.wait)[0];
+            voiceSay(`${m.name || sym}: ${sig}. Price ${mktMoney(m.price, m.currency)}, RSI ${m.rsi != null ? m.rsi.toFixed(1) : 'NA'}. Ye sirf study hai, advice nahi.`);
+          } else {
+            voiceSay('Symbol ka data nahi mila.');
+          }
+          return;
+        }
+      }
+
+      showTab('jarvis');
+      const reply = await sendChat(original);
+      if (reply) {
+        voiceLog('bot', reply);
+        voiceSpeak(reply);
+      } else {
+        voiceLog('bot', 'Chat busy hai — thodi der baad try karo.');
+      }
+    } catch (e) {
+      voiceSay('Error aa gaya: ' + e.message);
+    } finally {
+      voiceBusy = false;
+    }
+  }
+
   /* ----------------------------- Events ----------------------------- */
 
   document.addEventListener('click', (e) => {
@@ -770,6 +1324,12 @@
     const quick = e.target.closest('[data-quick]');
     if (quick) {
       sendChat(quick.dataset.quick);
+      return;
+    }
+    const vcmd = e.target.closest('[data-vcmd]');
+    if (vcmd) {
+      showTab('voice');
+      runVoiceCommand(vcmd.dataset.vcmd);
       return;
     }
     const trendChip = e.target.closest('[data-trend]');
@@ -794,7 +1354,27 @@
         if (lastResult) copyText(plainText(lastResult));
         break;
       case 'share-last':
-        if (lastResult) shareText('EstateJarvis content', plainText(lastResult));
+        if (lastResult) shareText('MARS content', plainText(lastResult));
+        break;
+      case 'make-creative':
+        if (!lastResult) break;
+        renderCreativeBox();
+        setTimeout(() => { const el = $('#creativeBox'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+        break;
+      case 'creative-download': {
+        const it = creativeData[Number(act.dataset.index)];
+        if (it) { downloadDataUrl(it.name, it.dataUrl); toast('Downloaded ' + it.name); }
+        break;
+      }
+      case 'creative-download-all':
+        creativeData.forEach((it, i) => setTimeout(() => downloadDataUrl(it.name, it.dataUrl), i * 350));
+        toast('Downloading ' + creativeData.length + ' images');
+        break;
+      case 'creative-copy-caption':
+        if (lastResult) copyText(creativeCaption());
+        break;
+      case 'creative-share':
+        if (lastResult) shareText('MARS post', creativeCaption());
         break;
       case 'save-last':
         saveLastToLibrary();
@@ -926,6 +1506,13 @@
     });
 
     $('#genBtn').addEventListener('click', runGenerate);
+
+    const vmic = $('#voiceMic');
+    if (vmic) vmic.addEventListener('click', voiceStart);
+    const vsup = $('#voiceSupport');
+    if (vsup && !(window.SpeechRecognition || window.webkitSpeechRecognition)) {
+      vsup.textContent = '⚠️ Ye browser voice input support nahi karta. Chrome / Edge / Android Chrome use karo. Neeche ke buttons se commands test kar sakte ho.';
+    }
 
     $('#addIdeaBtn').addEventListener('click', () => {
       const inp = $('#quickIdea');
@@ -1065,7 +1652,7 @@
       S.chat.push({
         role: 'assistant',
         mode: 'demo',
-        content: 'Namaste! 🙏 Main EstateJarvis hoon — aapka real estate assistant aur social media manager.\n\nMain content likhta hoon (posts, viral hooks, Reels/Shorts scripts, YouTube plans, listing copy), live trends dhoondhta hoon, leads manage karta hoon aur income track karta hoon.\n\nNeeche se koi quick button dabao ya apna sawaal likho.\n\nTip: Settings ⚙ mein apni AI API key dalo to demo mode se full AI mode on ho jayega.'
+        content: 'Namaste! 🙏 Main MARS hoon — aapka real estate assistant aur social media manager.\n\nMain content likhta hoon (posts, ads, carousels, viral hooks, Reels/Shorts scripts, YouTube plans, listing copy), creative images banata hoon, live trends dhoondhta hoon, leads manage karta hoon aur income track karta hoon.\n\n🎙 Voice Center tab mein jaakar mic dabao aur bol kar command do — MARS aapke kaam khud karega.\n\nTip: Settings ⚙ mein apni AI API key dalo to demo mode se full AI mode on ho jayega.'
       });
       save();
     }
@@ -1085,6 +1672,9 @@
     setInterval(checkDue, 30000);
     setTimeout(checkDue, 2500);
   }
+
+  // Small hook for debugging / voice-command testing from the console.
+  window.MARS = { runVoiceCommand: (t) => runVoiceCommand(t), state: () => S };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

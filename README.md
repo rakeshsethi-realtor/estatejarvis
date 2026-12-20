@@ -1,12 +1,13 @@
-# EstateJarvis — Real Estate AI + Social Media Manager
+# MARS — Real Estate AI + Social Media Manager
 
-A mobile-first web app (PWA) that works like a "Jarvis" for a real estate creator/agent in India. It runs on your own Node.js server, installs on a phone from the browser, and keeps your data on your device.
+A mobile-first web app (PWA) that works like "MARS", an AI assistant for a real estate creator/agent in India. It runs on your own Node.js server, installs on a phone from the browser, and keeps your data on your device.
 
 ## What it does
 
 | Tab | What you get |
 |---|---|
-| 🧠 Jarvis | Chat assistant for real estate business, content and monetization. Voice input supported. |
+| 🧠 MARS | Chat assistant for real estate business, content and monetization. Voice input supported. |
+| 🎙 Voice | Voice Center: speak commands to open tabs, make content, add leads/income, check market. |
 | ✨ Studio | Generates Instagram/Facebook posts + captions, 10 viral hooks, Reel/Shorts scripts (scene by scene), YouTube video plans (titles, outline, description, tags), property listing promotions, hashtag sets, lead follow-up messages, comment/DM replies and 7-day content plans. Includes a **Planner** (Idea → Draft → Scheduled → Posted) with due-time reminders. |
 | 📈 Trends | Live real estate news/trends (Google News RSS) by keyword and city. Tap a story to turn it into a post or video script. |
 | 📊 Market | Study tool for stocks, indices and crypto (Yahoo Finance data): price, trend, RSI, 20/50 average, support/resistance, a buy/sell/wait study bias, reasons, and a risk calculator (capital × risk %). Not investment advice; the trade decision is the user's. |
@@ -23,6 +24,16 @@ A mobile-first web app (PWA) that works like a "Jarvis" for a real estate creato
 - **Video rendering** is not included: Studio gives full video scripts, shot lists, on-screen text and thumbnail text. You record/edit in your phone's editor (CapCut, InShot, YouTube Create, etc.).
 
 ## AI mode
+
+## Voice Center
+
+The **Voice** tab listens to your voice (browser speech recognition, Chrome/Edge/Android) and runs tasks: open tabs, generate posts / reels / ads / carousels, add leads and income step by step, read lead and income summaries, open market study, and speak the answer back. Commands work in Hinglish, Hindi and English. If the browser does not support speech recognition, the example buttons still run the same commands.
+
+## Creatives and posting
+
+Studio has **Paid ad copy** and **Carousel (6 slides)** types. After generating, tap **🎨 Creative image** to render ready-to-post PNG images (1080×1350) on the device and download them. Caption can be copied or shared with the phone Share sheet.
+
+**Auto-posting is not included.** Direct posting to Instagram, Facebook or YouTube needs each platform's API access (business account + access token). The app prepares the image and caption; you post from the phone app. Add API access later to enable direct posting.
 
 The app works without any key in **Demo mode** (useful template answers). For real AI answers, add a key in **Settings → AI connection**:
 

@@ -178,7 +178,7 @@ function profileLine(profile = {}) {
   return bits.length ? bits.join(' | ') : 'Real estate creator/agent in India.';
 }
 
-const JARVIS_RULES = `You are "EstateJarvis", a sharp, practical AI co-founder for a real-estate creator/agent in India.
+const JARVIS_RULES = `You are "MARS", a sharp, practical AI co-founder for a real-estate creator/agent in India.
 You act as: real estate business assistant + social media manager + monetization coach.
 You help with: leads and follow-ups, property marketing, Instagram/Facebook/YouTube growth, viral hooks, captions, reel and video scripts, YouTube titles, listing copy, trend-based content ideas, and monetization (commissions, YouTube Partner Program, affiliate, sponsored posts, paid property promotions, digital products, consultations).
 Rules:
@@ -218,6 +218,10 @@ function generatePrompt(type, input) {
       return `Write 3 replies to a comment or DM on this topic: one friendly, one professional, one that politely captures the lead (asks them to DM or share requirement). Keep each under 40 words.\n${base}\nSchema: {"replies": string[3]}`;
     case 'ideas':
       return `Create a 7-day content plan for ${platform} on this niche/topic. Mix Reels/Shorts, carousel/post, YouTube video, story poll and a lead-capture post. Each day needs format, hook and topic.\n${base}\nSchema: {"days": [{"day": string, "format": string, "hook": string, "topic": string}]}`;
+    case 'ad':
+      return `Write a high-converting paid social media ad (Instagram/Facebook lead ad) for ${platform}. Give a short punchy headline, primary text that stops the scroll and drives action, a short description, a clear offer, target audience, the text to put on the ad image, a CTA button label and hashtags. No fake claims or guarantees.\n${base}\nSchema: {"headline": string, "primaryText": string, "description": string, "offer": string, "audience": string, "imageText": string, "cta": string, "hashtags": string[]}`;
+    case 'carousel':
+      return `Create a 6-slide ${platform} carousel post on this topic. Slide 1 is the hook, slides 2-5 give one clear value point each, slide 6 is the CTA. Keep each slide heading under 8 words and body under 25 words. Also give the caption, hashtags, CTA and one design tip.\n${base}\nSchema: {"title": string, "slides": [{"heading": string, "body": string}], "caption": string, "hashtags": string[], "cta": string, "designTip": string}`;
     case 'post':
     default:
       return `Write a high-converting ${platform} post on this topic. Lead with a scroll-stopping first line, give value, include a clear CTA (DM / comment / link), and add 15-20 relevant hashtags. Use line breaks and emojis naturally for ${language}.\n${base}\nSchema: {"caption": string, "hashtags": string[], "cta": string, "bestTime": string, "whyItWorks": string}`;
@@ -338,6 +342,33 @@ function demoGenerate(type, input = {}) {
           { day: 'Day 7', format: 'Lead capture', hook: `Free buyer checklist — comment "GUIDE"`, topic: 'Lead magnet post' }
         ]
       };
+    case 'ad':
+      return {
+        headline: `${topic} — Best Options Available`,
+        primaryText: `🏡 ${topic} dhoondh rahe ho?${extra ? '\n\n' + details : ''}\n\n✅ Verified options\n✅ Site visit aapke time par\n✅ Home loan guidance\n\nDM karo "HOME" aur main best 3 options bhejta hoon.`,
+        description: 'Limited units. Site visit aaj book karo.',
+        offer: 'Free site visit + buyer checklist',
+        audience: 'Buyers/renters in your city, age 25-55, interested in property, home loans and investments.',
+        imageText: `${topic}\nDM "HOME"`,
+        cta: 'Send Message',
+        hashtags
+      };
+    case 'carousel':
+      return {
+        title: `${topic} — 5 must-know points`,
+        slides: [
+          { heading: `${topic}? Ye 5 baatein pehle jaan lo`, body: 'Swipe karo — har slide ek zaroori point hai.' },
+          { heading: '1. Price se pehle location', body: 'Connectivity, future growth aur daily commute check karo.' },
+          { heading: '2. Paperwork verify karo', body: 'Title, approvals aur RERA registration hamesha check karein.' },
+          { heading: '3. Hidden charges poochho', body: 'Maintenance, parking, club aur registry charges alag se samjho.' },
+          { heading: '4. Home loan compare karo', body: '2-3 banks ka interest rate aur processing fee compare karein.' },
+          { heading: 'Ready ho? DM "GUIDE" 📩', body: 'Free buyer checklist aur best 3 options ke liye DM karo.' }
+        ],
+        caption: `🏡 ${topic} — swipe karo aur ye 5 points save kar lo!\n\n${details || 'Smart buying = right information.'}\n\n📩 DM "GUIDE" for the free buyer checklist.`,
+        hashtags,
+        cta: 'DM "GUIDE" for the free buyer checklist.',
+        designTip: 'Dark background, bold white heading, one accent colour, large slide number. (Template mode — AI key daalne par topic-specific slides milengi.)'
+      };
     case 'post':
     default:
       return {
@@ -361,9 +392,9 @@ function demoChat(messages, profile) {
     return `Main isme help kar sakta hoon. Studio tab kholo aur type chuno (Post, Hooks, Reel/Short, YouTube, Listing…), topic likho, phir Generate dabao — main hooks, caption, hashtags aur scene-by-scene script bana dunga.\n\nAap abhi chat mein bhi pooch sakte ho, jaise: "2BHK Noida ke liye reel script banao".\n\n(Demo mode: abhi template answers mil rahe hain. Settings → AI connection mein apni API key dalo to full AI answers milenge.)`;
   }
   if (/lead|follow|whatsapp|client|customer/.test(text)) {
-    return `Lead ke liye simple system:\n\n1) Har enquiry ko Leads tab mein add karo (naam, phone, requirement, budget, source).\n2) Lead card par "Follow-up msg" dabao — Jarvis WhatsApp message likh dega.\n3) 24 ghante mein pehla follow-up, phir 3 din baad ek gentle reminder.\n4) Status update karo: New → Contacted → Site visit → Negotiation → Closed.\n\n(Demo mode: Settings mein AI key dalo to personalised follow-ups milenge.)`;
+    return `Lead ke liye simple system:\n\n1) Har enquiry ko Leads tab mein add karo (naam, phone, requirement, budget, source).\n2) Lead card par "Follow-up msg" dabao — MARS WhatsApp message likh dega.\n3) 24 ghante mein pehla follow-up, phir 3 din baad ek gentle reminder.\n4) Status update karo: New → Contacted → Site visit → Negotiation → Closed.\n\n(Demo mode: Settings mein AI key dalo to personalised follow-ups milenge.)`;
   }
-  return `Main EstateJarvis hoon — aapka real estate assistant aur social media manager. Main ye kar sakta hoon:\n\n• ✨ Content Studio: posts, viral hooks, Reels/Shorts scripts, YouTube plans, listing copy, hashtags\n• 📈 Trend Radar: live news se content ideas\n• 🗂 Planner: Idea → Draft → Scheduled → Posted, reminder ke saath\n• 🤝 Lead Desk: leads + WhatsApp follow-up messages\n• 💰 Money: income log, goal tracking, monetization checklist\n\nAbhi demo mode chal raha hai (template answers). Settings → AI connection mein API key dalo (OpenAI-compatible ya Gemini) to full AI answers milenge.\n\nYa batao: aaj kis kaam se shuru karein?`;
+  return `Main MARS hoon — aapka real estate assistant aur social media manager. Main ye kar sakta hoon:\n\n• ✨ Content Studio: posts, viral hooks, Reels/Shorts scripts, YouTube plans, listing copy, hashtags\n• 📈 Trend Radar: live news se content ideas\n• 🗂 Planner: Idea → Draft → Scheduled → Posted, reminder ke saath\n• 🤝 Lead Desk: leads + WhatsApp follow-up messages\n• 💰 Money: income log, goal tracking, monetization checklist\n\nAbhi demo mode chal raha hai (template answers). Settings → AI connection mein API key dalo (OpenAI-compatible ya Gemini) to full AI answers milenge.\n\nYa batao: aaj kis kaam se shuru karein?`;
 }
 
 /* ----------------------------- API handlers ----------------------------- */
@@ -454,7 +485,7 @@ async function handleTrends(req, res, url) {
   let items = [];
   try {
     const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-IN&gl=IN&ceid=IN:en`;
-    const r = await fetchWithTimeout(rssUrl, { headers: { 'User-Agent': 'Mozilla/5.0 EstateJarvis' } }, 9000);
+    const r = await fetchWithTimeout(rssUrl, { headers: { 'User-Agent': 'Mozilla/5.0 MARS' } }, 9000);
     if (r.ok) {
       const xml = await r.text();
       items = parseRss(xml, 12);
@@ -520,7 +551,7 @@ async function handleMarket(req, res, url) {
   try {
     const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${tf.range}&interval=${tf.interval}&includePrePost=false`;
     const r = await fetchWithTimeout(yUrl, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) EstateJarvis', Accept: 'application/json' }
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) MARS', Accept: 'application/json' }
     }, 10000);
     data = await r.json().catch(() => ({}));
     const chartErr = data && data.chart && data.chart.error;
@@ -696,7 +727,7 @@ const server = http.createServer(async (req, res) => {
 
 if (require.main === module) {
   server.listen(PORT, HOST, () => {
-    console.log(`EstateJarvis running at http://${HOST}:${PORT}`);
+    console.log(`MARS running at http://${HOST}:${PORT}`);
   });
 }
 

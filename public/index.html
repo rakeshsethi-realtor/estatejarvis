@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#070b14">
-  <meta name="description" content="EstateJarvis — AI real estate assistant and social media manager">
-  <title>EstateJarvis</title>
+  <meta name="description" content="MARS — AI real estate assistant and social media manager">
+  <title>MARS</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon-192.png">
-  <link rel="stylesheet" href="/styles.css?v=7">
+  <link rel="stylesheet" href="/styles.css?v=8">
 </head>
 <body>
 <header class="topbar">
   <div class="brand">
     <span class="orb" aria-hidden="true"></span>
-    <div><strong>EstateJarvis</strong><small id="brandSub">Real Estate AI + Social Manager</small></div>
+    <div><strong>MARS</strong><small id="brandSub">Real Estate AI + Social Manager</small></div>
   </div>
   <div class="top-actions">
     <span id="aiChip" class="chip demo">Demo mode</span>
@@ -38,7 +38,7 @@
     </div>
     <form id="chatForm" class="chat-bar">
       <button type="button" id="micBtn" class="icon-btn" title="Voice input" aria-label="Voice input">🎤</button>
-      <input id="chatInput" autocomplete="off" enterkeyhint="send" placeholder="Ask Jarvis… e.g. aaj ke liye 3 reel ideas do">
+      <input id="chatInput" autocomplete="off" enterkeyhint="send" placeholder="Ask MARS… e.g. aaj ke liye 3 reel ideas do">
       <button class="send-btn" type="submit" aria-label="Send">➤</button>
     </form>
   </section>
@@ -55,6 +55,8 @@
         <label>What do you need?
           <select id="stType">
             <option value="post">Instagram / Facebook post + caption</option>
+            <option value="ad">Paid ad copy + creative text</option>
+            <option value="carousel">Carousel post (6 slides)</option>
             <option value="hooks">10 viral hooks</option>
             <option value="reel">Reel / Shorts video script</option>
             <option value="youtube">YouTube video plan</option>
@@ -89,9 +91,10 @@
         <label>Details (price, location, audience, USP…)
           <textarea id="stDetails" rows="3" placeholder="e.g. ₹45 lakh, 5 min from metro, ready to move, 2BHK & 3BHK"></textarea>
         </label>
-        <button id="genBtn" class="btn primary block">⚡ Generate with Jarvis</button>
+        <button id="genBtn" class="btn primary block">⚡ Generate with MARS</button>
       </div>
       <div id="studioResult" class="panel"></div>
+      <div id="creativeBox"></div>
     </div>
     <div id="sub-library" class="hidden">
       <div class="panel">
@@ -167,7 +170,7 @@
   <section id="tab-leads" class="tab">
     <div class="panel">
       <h3>Lead Desk</h3>
-      <p class="muted">Store every enquiry. Jarvis writes the follow-up message for you.</p>
+      <p class="muted">Store every enquiry. MARS writes the follow-up message for you.</p>
       <form id="leadForm" class="grid2">
         <label>Name <input id="ldName" required placeholder="Buyer name"></label>
         <label>Phone / WhatsApp <input id="ldPhone" placeholder="+91…"></label>
@@ -222,10 +225,56 @@
     <div id="revList"></div>
   </section>
 
+  <!-- VOICE CENTER -->
+  <section id="tab-voice" class="tab">
+    <div class="panel voice-panel">
+      <h3>🎙 Voice Center</h3>
+      <p class="muted">Mic dabao aur Hinglish/Hindi/English mein command bolo. MARS aapke kaam khud karega: tabs kholna, post/ad/carousel banana, lead ya income add karna, market dekhna aur jawab bol kar sunana.</p>
+      <div class="voice-mic-row">
+        <button id="voiceMic" class="voice-mic" type="button" aria-label="Start voice command">🎤</button>
+        <div>
+          <div id="voiceStatus" class="voice-status">Mic band hai — dabao aur bolo</div>
+          <div class="row wrap" style="margin-top:6px">
+            <select id="voiceLang" class="voice-lang" aria-label="Voice language">
+              <option value="hi-IN">Hindi / Hinglish</option>
+              <option value="en-IN">English (India)</option>
+            </select>
+            <label class="voice-check"><input id="voiceSpeak" type="checkbox" checked> Jawab bol kar sunao</label>
+          </div>
+        </div>
+      </div>
+      <div id="voiceSupport" class="muted small"></div>
+      <div class="quick-chips" id="voiceChips">
+        <button class="pill-btn" type="button" data-vcmd="2BHK Noida 45 lakh ka reel banao">Reel banao</button>
+        <button class="pill-btn" type="button" data-vcmd="2BHK Noida ka ad banao">Ad banao</button>
+        <button class="pill-btn" type="button" data-vcmd="2BHK Noida ka carousel banao">Carousel banao</button>
+        <button class="pill-btn" type="button" data-vcmd="naya lead add karo">Lead add karo</button>
+        <button class="pill-btn" type="button" data-vcmd="income add karo">Income add karo</button>
+        <button class="pill-btn" type="button" data-vcmd="mere leads batao">Leads summary</button>
+        <button class="pill-btn" type="button" data-vcmd="market analyze karo RELIANCE.NS">Market dekho</button>
+        <button class="pill-btn" type="button" data-vcmd="studio kholo">Studio kholo</button>
+      </div>
+      <div id="voiceLog" class="voice-log"><div class="empty">Abhi koi command nahi. Mic dabao ya upar se koi example chuno.</div></div>
+    </div>
+    <div class="panel">
+      <h3>Voice commands (examples)</h3>
+      <div class="voice-help">
+        <div><b>Content:</b> "2BHK Noida 45 lakh ka ad banao", "carousel banao", "reel banao", "post likho", "hooks do", "youtube plan banao", "listing promotion banao", "7 din ka content plan banao"</div>
+        <div><b>Leads:</b> "naya lead add karo" (MARS naam, phone, requirement, budget poochhega), "mere leads batao"</div>
+        <div><b>Money:</b> "income add karo", "is mahine ki kamai batao"</div>
+        <div><b>Planner:</b> "planner kholo", "idea add karo"</div>
+        <div><b>Market study:</b> "market analyze karo RELIANCE.NS" / "nifty dekho" / "bitcoin dekho"</div>
+        <div><b>Navigate:</b> "studio kholo", "trends kholo", "money kholo", "settings kholo"</div>
+        <div><b>Other:</b> "cancel" / "ruko" — guided sawaal band karo. Koi bhi aur sawaal bolo — MARS chat mein jawab dega.</div>
+      </div>
+    </div>
+    <p class="muted small">Voice input Chrome / Edge / Android browser mein chalta hai. Mic ki permission dena zaroori hai. Voice command galat bhi sun sakta hai — result check karo.</p>
+  </section>
+
   <!-- SETTINGS -->
   <section id="tab-settings" class="tab">
     <div class="panel">
-      <h3>Your profile (Jarvis uses this)</h3>
+      <h3>Your profile (MARS uses this)</h3>
       <div class="grid2">
         <label>Your name <input id="pfName" placeholder="Rakesh"></label>
         <label>Brand / channel name <input id="pfBrand" placeholder="e.g. Rakesh Properties"></label>
@@ -277,15 +326,16 @@
 </main>
 
 <nav class="nav">
-  <button class="nav-btn active" data-tab="jarvis"><span>🧠</span>Jarvis</button>
+  <button class="nav-btn active" data-tab="jarvis"><span>🧠</span>MARS</button>
   <button class="nav-btn" data-tab="studio"><span>✨</span>Studio</button>
   <button class="nav-btn" data-tab="trends"><span>📈</span>Trends</button>
   <button class="nav-btn" data-tab="market"><span>📊</span>Market</button>
   <button class="nav-btn" data-tab="leads"><span>🤝</span>Leads</button>
   <button class="nav-btn" data-tab="money"><span>💰</span>Money</button>
+  <button class="nav-btn" data-tab="voice"><span>🎙</span>Voice</button>
 </nav>
 
 <div id="toast" class="toast hidden"></div>
-<script src="/app.js?v=7"></script>
+<script src="/app.js?v=8"></script>
 </body>
 </html>

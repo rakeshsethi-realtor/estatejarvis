@@ -1,8 +1,8 @@
 {
-  "name": "estatejarvis",
+  "name": "mars",
   "version": "1.0.0",
   "private": true,
-  "description": "EstateJarvis — AI real estate assistant and social media manager (PWA)",
+  "description": "MARS — AI real estate assistant, voice center and social media manager (PWA)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

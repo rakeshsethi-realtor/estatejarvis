@@ -233,6 +233,37 @@ textarea { resize: vertical; }
 .signal-wait .signal-label { color: var(--gold); }
 .reasons { margin: 4px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
 
+/* Creatives */
+.creative-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.creative-card { background: #0a1425; border: 1px solid var(--line); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.creative-card img { width: 100%; height: auto; border-radius: 8px; display: block; }
+
+/* Voice Center */
+.voice-panel { border-color: rgba(56, 225, 255, .45); }
+.voice-mic-row { display: flex; align-items: center; gap: 14px; margin: 10px 0 8px; }
+.voice-mic {
+  width: 72px; height: 72px; border-radius: 50%; flex: none; cursor: pointer;
+  border: 2px solid var(--cyan); color: var(--text); font-size: 30px;
+  background: radial-gradient(circle at 35% 30%, #1b4dff, #0b1222 80%);
+  box-shadow: 0 0 22px rgba(56, 225, 255, .35);
+}
+.voice-mic:active { transform: scale(.95); }
+.voice-mic.rec { border-color: var(--red); box-shadow: 0 0 24px rgba(255, 93, 115, .6); animation: pulse 1s infinite; }
+.voice-status { font-size: 13px; font-weight: 600; color: var(--cyan); }
+.voice-lang { width: auto; margin-top: 0; padding: 7px 9px; font-size: 12px; }
+.voice-check { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--muted); }
+.voice-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--cyan); }
+.voice-log { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; margin-top: 8px; }
+.voice-msg { font-size: 13px; line-height: 1.45; padding: 8px 11px; border-radius: 12px; white-space: pre-wrap; word-wrap: break-word; }
+.voice-msg.user { align-self: flex-end; max-width: 88%; background: linear-gradient(135deg, #1a73e8, #2b8cff); color: #fff; }
+.voice-msg.bot { align-self: flex-start; max-width: 92%; background: #0a1425; border: 1px solid var(--line); color: #cfe0f7; }
+.voice-help { display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45; color: #c6d8f2; }
+.voice-help b { color: var(--cyan); }
+@media (max-width: 520px) {
+  .nav-btn { font-size: 9.5px; padding: 6px 0; gap: 1px; }
+  .nav-btn span { font-size: 18px; }
+}
+
 /* Toast */
 .toast {
   position: fixed; left: 50%; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 20px);
