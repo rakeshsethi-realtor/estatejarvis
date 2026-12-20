@@ -43,7 +43,7 @@
     settings: { provider: 'openai', apiKey: '', baseUrl: '', model: '' },
     profile: { name: '', brand: '', city: '', niche: 'Real Estate', language: 'Hinglish', platforms: 'Instagram, YouTube', goal: 50000 },
     library: [], leads: [], revenue: [], chat: [], checks: {}, fired: {},
-    aiLive: false
+    aiLive: false, lastAiError: ''
   };
   // Storage key is kept as the old name so existing device data stays after the MARS rename.
   const KEY = 'estatejarvis_v1';
@@ -72,6 +72,7 @@
     if (!out.checks || typeof out.checks !== 'object' || Array.isArray(out.checks)) out.checks = {};
     if (!out.fired || typeof out.fired !== 'object' || Array.isArray(out.fired)) out.fired = {};
     out.aiLive = Boolean(out.aiLive);
+    if (typeof out.lastAiError !== 'string') out.lastAiError = '';
     return out;
   }
 
@@ -142,9 +143,19 @@
 
   function updateChips() {
     const chip = $('#aiChip');
-    const live = Boolean(S.settings.apiKey) || S.aiLive === true;
-    chip.textContent = live ? 'AI live' : 'Demo mode';
-    chip.className = 'chip ' + (live ? 'live' : 'demo');
+    if (S.lastAiError) {
+      chip.textContent = 'AI error';
+      chip.className = 'chip demo';
+    } else if (S.aiLive) {
+      chip.textContent = 'AI live';
+      chip.className = 'chip live';
+    } else if (S.settings.apiKey) {
+      chip.textContent = 'Key set';
+      chip.className = 'chip live';
+    } else {
+      chip.textContent = 'Demo mode';
+      chip.className = 'chip demo';
+    }
     const sub = $('#brandSub');
     if (sub) {
       const bits = [];
@@ -183,7 +194,10 @@
     const log = $('#chatLog');
     log.innerHTML = S.chat.map((m) => {
       if (m.role === 'user') return `<div class="msg user">${esc(m.content)}</div>`;
-      return `<div class="msg assistant ${m.mode === 'demo' ? 'demo' : ''}">${esc(m.content)}${m.mode === 'demo' ? '<span class="tag">Demo mode — add an AI key in Settings for full AI answers</span>' : ''}</div>`;
+      const tag = m.mode === 'demo'
+        ? (m.error ? `<span class="tag">⚠️ AI error: ${esc(m.error)}</span>` : '<span class="tag">Demo mode — add an AI key in Settings for full AI answers</span>')
+        : '';
+      return `<div class="msg assistant ${m.mode === 'demo' ? 'demo' : ''}">${esc(m.content)}${tag}</div>`;
     }).join('') + '<div id="chatTyping" class="msg assistant hidden">MARS soch raha hai…</div>';
     scrollChat();
   }
@@ -210,12 +224,13 @@
         profile: S.profile
       });
       replyText = res.reply;
-      S.chat.push({ role: 'assistant', content: res.reply, mode: res.mode });
-      if (res.mode === 'ai') S.aiLive = true;
+      S.chat.push({ role: 'assistant', content: res.reply, mode: res.mode, error: res.error || '' });
+      if (res.mode === 'ai') { S.aiLive = true; S.lastAiError = ''; }
+      if (res.error) S.lastAiError = String(res.error);
       S.chat = S.chat.slice(-60);
       save();
       renderChat();
-      if (res.error) toast('AI error — template answer shown');
+      if (res.error) toast('AI error: ' + String(res.error).slice(0, 90));
     } catch (e) {
       replyText = 'Network error: ' + e.message + '\n\nCheck that the server is running and try again.';
       S.chat.push({ role: 'assistant', content: replyText, mode: 'demo' });
@@ -317,7 +332,9 @@
     try {
       const res = await api('/api/llm/generate', { type, input, settings: S.settings, profile: S.profile });
       lastMeta = { topic: topic || 'Content', type, platform: input.platform };
-      if (res.mode === 'ai') S.aiLive = true;
+      if (res.mode === 'ai') { S.aiLive = true; S.lastAiError = ''; }
+      if (res.error) S.lastAiError = String(res.error);
+      save();
       renderResult(res);
       setTimeout(() => { const el = $('#studioResult'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
     } catch (e) {
@@ -837,6 +854,22 @@
     $('#aiKey').value = s.apiKey || '';
     $('#aiBase').value = s.baseUrl || '';
     $('#aiModel').value = s.model || '';
+    showAiTestStatus();
+  }
+
+  function showAiTestStatus() {
+    const el = $('#aiTestResult');
+    if (!el) return;
+    if (S.lastAiError) {
+      el.className = 'ai-test-result err';
+      el.textContent = '⚠️ Last AI error: ' + S.lastAiError;
+    } else if (S.settings.apiKey || S.aiLive) {
+      el.className = 'ai-test-result ok';
+      el.textContent = S.aiLive ? '✅ AI live — real AI answers chal rahe hain.' : 'Key saved hai. "Test AI connection" dabao aur confirm karo.';
+    } else {
+      el.className = 'ai-test-result';
+      el.textContent = 'Demo mode — koi API key set nahi hai.';
+    }
   }
 
   function saveSettings() {
@@ -849,22 +882,31 @@
       platforms: $('#pfPlatforms').value.trim(),
       goal: Number($('#pfGoal').value) || 0
     };
-    const provider = $('#aiProvider').value;
+    const key = $('#aiKey').value.trim();
+    let provider = $('#aiProvider').value;
     let model = $('#aiModel').value.trim();
     let baseUrl = $('#aiBase').value.trim();
-    if (provider === 'gemini' && /^gpt-|^deepseek-/i.test(model)) model = 'gemini-3.8-flash';
-    if (provider !== 'gemini' && /^gemini-/i.test(model)) model = '';
-    if (provider === 'megaseek' && (!baseUrl || /openai\.com|openrouter/i.test(baseUrl))) baseUrl = 'https://api.megaseek.dev/v1';
-    if (provider === 'megaseek' && /\.megaseek\.dev/i.test($('#aiBase').value) && !model) model = 'deepseek-v4.1-flash';
+    // Pick the provider from the key format so the key goes to the right API.
+    if (/^(msk-|ms-live-)/i.test(key)) provider = 'megaseek';
+    else if (/^AIza/.test(key) && provider === 'openai') provider = 'gemini';
+    else if (/^sk-or-/i.test(key) && provider === 'openai' && (!baseUrl || /openai\.com/i.test(baseUrl))) baseUrl = 'https://openrouter.ai/api/v1';
+    else if (/^gsk_/i.test(key) && provider === 'openai' && (!baseUrl || /openai\.com/i.test(baseUrl))) baseUrl = 'https://api.groq.com/openai/v1';
+    $('#aiProvider').value = provider;
+    if (provider === 'gemini') {
+      if (!model || !/^gemini-/i.test(model)) model = 'gemini-3.8-flash';
+      baseUrl = '';
+    } else if (provider === 'megaseek') {
+      baseUrl = 'https://api.megaseek.dev/v1';
+      if (!model || !/^deepseek-/i.test(model)) model = 'deepseek-v4.1-flash';
+    } else {
+      if (!baseUrl) baseUrl = 'https://api.openai.com/v1';
+      if (!model) model = /openrouter\.ai/i.test(baseUrl) ? 'openai/gpt-4o-mini' : /groq\.com/i.test(baseUrl) ? 'llama-3.3-70b-versatile' : 'gpt-4o-mini';
+    }
     $('#aiModel').value = model;
     $('#aiBase').value = baseUrl;
-    S.settings = {
-      provider,
-      apiKey: $('#aiKey').value.trim(),
-      baseUrl,
-      model
-    };
+    S.settings = { provider, apiKey: key, baseUrl, model };
     save();
+    showAiTestStatus();
     toast('Settings saved ✅');
   }
 
@@ -879,13 +921,23 @@
         settings: S.settings,
         profile: S.profile
       });
+      const el = $('#aiTestResult');
       if (res.mode === 'ai' && !res.error) {
-        S.aiLive = true; save();
-        toast('AI connected ✅ (' + res.reply.slice(0, 40) + ')');
+        S.aiLive = true; S.lastAiError = ''; save();
+        if (el) { el.className = 'ai-test-result ok'; el.textContent = '✅ AI connected — reply: ' + String(res.reply).slice(0, 80); }
+        toast('AI connected ✅');
+      } else if (res.error) {
+        S.lastAiError = String(res.error); save();
+        if (el) { el.className = 'ai-test-result err'; el.textContent = '❌ AI failed: ' + res.error; }
+        toast('AI failed: ' + String(res.error).slice(0, 80));
       } else {
-        toast(res.error ? 'AI failed: ' + res.error.slice(0, 80) : 'No API key — demo mode');
+        if (el) { el.className = 'ai-test-result'; el.textContent = 'No API key — demo mode chal raha hai. Key daalo aur Save karo.'; }
+        toast('No API key — demo mode');
       }
     } catch (e) {
+      S.lastAiError = String(e.message || e); save();
+      const el = $('#aiTestResult');
+      if (el) { el.className = 'ai-test-result err'; el.textContent = '❌ Test failed: ' + e.message; }
       toast('Test failed: ' + e.message);
     } finally {
       btn.disabled = false;
@@ -1903,8 +1955,9 @@
 
     try {
       const st = await api('/api/status');
-      S.aiLive = Boolean(st.ai);
-      save();
+      // Server env key is optional; never reset an AI-live state that came from the device key.
+      if (st.ai && !S.aiLive) { S.aiLive = true; save(); }
+      showAiTestStatus();
     } catch (e) { /* offline ok */ }
 
     setInterval(checkDue, 30000);

@@ -233,6 +233,11 @@ textarea { resize: vertical; }
 .signal-wait .signal-label { color: var(--gold); }
 .reasons { margin: 4px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
 
+/* AI status */
+.ai-test-result { font-size: 12px; line-height: 1.45; margin: 8px 0 0; word-break: break-word; white-space: pre-wrap; }
+.ai-test-result.ok { color: var(--green); }
+.ai-test-result.err { color: var(--red); }
+
 /* Lead feedback & locality */
 .lead-followup-row { margin: 4px 0 8px; }
 .lead-followup-row label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 11px; }

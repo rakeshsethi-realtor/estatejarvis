@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon-192.png">
-  <link rel="stylesheet" href="/styles.css?v=9">
+  <link rel="stylesheet" href="/styles.css?v=10">
 </head>
 <body>
 <header class="topbar">
@@ -325,6 +325,7 @@
         <button id="saveSettingsBtn" class="btn primary">Save settings</button>
         <button id="testAiBtn" class="btn">Test AI connection</button>
       </div>
+      <p id="aiTestResult" class="ai-test-result"></p>
       <p class="muted small">MegaSeek key (free, 100M tokens/day): <a href="https://megaseek.dev/dashboard#keys" target="_blank" rel="noopener">megaseek.dev</a> → sign up → create key. Provider choose karo "MegaSeek", key paste karo, Base URL aur Model khali chhodo. Free Gemini key: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Server env variables <code>LLM_API_KEY</code>, <code>LLM_BASE_URL</code>, <code>LLM_MODEL</code>, <code>LLM_PROVIDER</code> also work.</p>
     </div>
     <div class="panel">
@@ -351,6 +352,6 @@
 </nav>
 
 <div id="toast" class="toast hidden"></div>
-<script src="/app.js?v=9"></script>
+<script src="/app.js?v=10"></script>
 </body>
 </html>

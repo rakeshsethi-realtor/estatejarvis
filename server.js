@@ -71,14 +71,43 @@ const PROVIDER_DEFAULTS = {
   gemini: { baseUrl: '', model: 'gemini-3.8-flash' }
 };
 
+// Guess the provider from the key format so a key never goes to the wrong API.
+const KEY_PRESETS = [
+  { re: /^(msk-|ms-live-)/i, provider: 'megaseek', baseUrl: 'https://api.megaseek.dev/v1', model: 'deepseek-v4.1-flash' },
+  { re: /^AIza/i, provider: 'gemini', baseUrl: '', model: 'gemini-3.8-flash' },
+  { re: /^sk-or-/i, provider: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini' },
+  { re: /^gsk_/i, provider: 'openai', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile' }
+];
+
 function resolveSettings(settings = {}) {
-  const provider = String(settings.provider || process.env.LLM_PROVIDER || 'openai').toLowerCase();
-  const def = PROVIDER_DEFAULTS[provider] || PROVIDER_DEFAULTS.openai;
+  const apiKey = String(settings.apiKey || process.env.LLM_API_KEY || '').trim();
+  let provider = String(settings.provider || process.env.LLM_PROVIDER || '').toLowerCase();
+  let baseUrl = String(settings.baseUrl || process.env.LLM_BASE_URL || '').trim();
+  let model = String(settings.model || process.env.LLM_MODEL || '').trim();
+  const preset = KEY_PRESETS.find((p) => p.re.test(apiKey));
+  if (preset) {
+    if (provider !== preset.provider) {
+      provider = preset.provider;
+      baseUrl = preset.baseUrl;
+      model = preset.model;
+    } else if (provider === 'megaseek') {
+      baseUrl = preset.baseUrl;
+      if (!model || !/^deepseek-/i.test(model)) model = preset.model;
+    } else if (provider === 'gemini') {
+      if (!model || !/^gemini-/i.test(model)) model = preset.model;
+    } else if (preset.baseUrl && (!baseUrl || baseUrl === PROVIDER_DEFAULTS.openai.baseUrl)) {
+      baseUrl = preset.baseUrl;
+      if (!model) model = preset.model;
+    }
+  }
+  if (!provider) provider = 'openai';
+  if (!PROVIDER_DEFAULTS[provider]) provider = 'openai';
+  const def = PROVIDER_DEFAULTS[provider];
   return {
     provider,
-    apiKey: settings.apiKey || process.env.LLM_API_KEY || '',
-    baseUrl: (settings.baseUrl || process.env.LLM_BASE_URL || def.baseUrl).replace(/\/+$/, ''),
-    model: settings.model || process.env.LLM_MODEL || def.model || ''
+    apiKey,
+    baseUrl: (baseUrl || def.baseUrl).replace(/\/+$/, ''),
+    model: model || def.model || ''
   };
 }
 
