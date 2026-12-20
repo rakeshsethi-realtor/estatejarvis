@@ -47,6 +47,7 @@
   };
   // Storage key is kept as the old name so existing device data stays after the MARS rename.
   const KEY = 'estatejarvis_v1';
+  const WELCOME = 'Namaste! 🙏 Main MARS hoon — aapka real estate assistant aur social media manager.\n\nMain content likhta hoon (posts, ads, carousels, viral hooks, Reels/Shorts scripts, YouTube plans, listing copy), creative images banata hoon, live trends dhoondhta hoon, leads manage karta hoon aur income track karta hoon.\n\n🎙 Voice Center tab mein jaakar mic dabao aur bol kar command do — MARS aapke kaam khud karega.\n\nTip: Settings ⚙ → AI connection mein API key aur AI status dekh sakte ho.';
 
   function normalizeState(raw) {
     const base = JSON.parse(JSON.stringify(DEFAULTS));
@@ -194,10 +195,13 @@
     const log = $('#chatLog');
     log.innerHTML = S.chat.map((m) => {
       if (m.role === 'user') return `<div class="msg user">${esc(m.content)}</div>`;
-      const tag = m.mode === 'demo'
-        ? (m.error ? `<span class="tag">⚠️ AI error: ${esc(m.error)}</span>` : '<span class="tag">Demo mode — add an AI key in Settings for full AI answers</span>')
-        : '';
-      return `<div class="msg assistant ${m.mode === 'demo' ? 'demo' : ''}">${esc(m.content)}${tag}</div>`;
+      let tag = '';
+      if (!m.welcome && m.mode === 'demo') {
+        if (m.error) tag = `<span class="tag">⚠️ AI error: ${esc(m.error)}</span>`;
+        else if (S.settings.apiKey || S.aiLive) tag = '<span class="tag">Purana demo answer — us waqt AI key set nahi thi</span>';
+        else tag = '<span class="tag">Demo mode — add an AI key in Settings for full AI answers</span>';
+      }
+      return `<div class="msg assistant ${m.mode === 'demo' && !m.welcome ? 'demo' : ''}">${esc(m.content)}${tag}</div>`;
     }).join('') + '<div id="chatTyping" class="msg assistant hidden">MARS soch raha hai…</div>';
     scrollChat();
   }
@@ -1938,14 +1942,13 @@
     initPwa();
     $('#rvDate').value = todayStr();
 
-    if (!S.chat.length) {
-      S.chat.push({
-        role: 'assistant',
-        mode: 'demo',
-        content: 'Namaste! 🙏 Main MARS hoon — aapka real estate assistant aur social media manager.\n\nMain content likhta hoon (posts, ads, carousels, viral hooks, Reels/Shorts scripts, YouTube plans, listing copy), creative images banata hoon, live trends dhoondhta hoon, leads manage karta hoon aur income track karta hoon.\n\n🎙 Voice Center tab mein jaakar mic dabao aur bol kar command do — MARS aapke kaam khud karega.\n\nTip: Settings ⚙ mein apni AI API key dalo to demo mode se full AI mode on ho jayega.'
-      });
-      save();
+    if (S.chat.length && S.chat[0].role === 'assistant' && /^Namaste!/.test(S.chat[0].content || '')) {
+      // Refresh the stored greeting so old EstateJarvis/demo text never shows again.
+      S.chat[0] = { role: 'assistant', welcome: true, mode: '', content: WELCOME };
+    } else if (!S.chat.length) {
+      S.chat.push({ role: 'assistant', welcome: true, mode: '', content: WELCOME });
     }
+    save();
 
     renderChat();
     renderResult(null);
