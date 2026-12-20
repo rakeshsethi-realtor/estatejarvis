@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: estatejarvis
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: echo "no build step"
+    startCommand: node server.js
+    healthCheckPath: /api/status
+    autoDeploy: true
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
