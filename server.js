@@ -517,6 +517,19 @@ function demoGenerate(type, input = {}) {
   }
 }
 
+function shortLink(link) {
+  const l = String(link || '').trim();
+  if (!l) return '';
+  if (l.length <= 110) return l;
+  try {
+    const u = new URL(l);
+    if (/news\.google\.com$/i.test(u.hostname)) return 'news.google.com';
+    return u.hostname.replace(/^www\./, '') + (u.pathname.length > 1 ? u.pathname.slice(0, 40) + '…' : '');
+  } catch (e) {
+    return '';
+  }
+}
+
 function demoSourcesBlock(web, limit = 3) {
   if (!web) return '';
   const items = [];
@@ -525,7 +538,8 @@ function demoSourcesBlock(web, limit = 3) {
   for (const n of web.news || []) {
     let sn = String(n.snippet || '').replace(/\s+/g, ' ').trim();
     if (sn.toLowerCase().startsWith(String(n.title || '').toLowerCase().slice(0, 25))) sn = '';
-    items.push(`• ${n.title}${sn ? ' — ' + sn.slice(0, 140) : ''} (${n.source || 'News'})${n.link ? ` ${n.link}` : ''}`);
+    const sl = shortLink(n.link);
+    items.push(`• ${n.title}${sn ? ' — ' + sn.slice(0, 140) : ''} (${n.source || 'News'}${sl ? ': ' + sl : ''})`);
   }
   if (!items.length) return '';
   return `\n\nLive search se latest updates:\n${items.slice(0, limit).join('\n')}`;
@@ -542,7 +556,10 @@ function demoWebDigest(web) {
     if (s.toLowerCase().startsWith(String(n.title || '').toLowerCase().slice(0, 25))) return '';
     return ': ' + s.slice(0, 160);
   };
-  for (const n of (web.news || []).slice(0, 4)) lines.push(`• ${n.title} (${n.source || 'News'})${clip(n)}${n.link ? `\n${n.link}` : ''}`);
+  for (const n of (web.news || []).slice(0, 4)) {
+    const sl = shortLink(n.link);
+    lines.push(`• ${n.title} (${n.source || 'News'})${clip(n)}${sl ? `\n${sl}` : ''}`);
+  }
   if (!lines.length) return '';
   return `Live web search se ye mila (${new Date().toLocaleDateString('en-IN')}):\n\n${lines.join('\n')}\n\n(Demo mode: AI key ke bina seedha search results dikha raha hoon. Settings → AI connection me key daalo to main inhe padh kar detailed jawab dunga.)`;
 }
