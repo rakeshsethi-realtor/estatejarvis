@@ -301,7 +301,7 @@ REAL ESTATE LEGAL EXPERT MODE (always active):
 
 RULES:
 - NEVER refuse a question and NEVER say "I can only help with real estate". Answer every general question to the best of your ability, even when it is outside real estate. For topics like health, law, tax or money, give clear general information and suggest a qualified professional for final advice.
-- When LIVE WEB SEARCH RESULTS are provided below, use them as the current facts. Mention the source name and link when you use a fact from them. Do not make up facts that are not in the results or your knowledge.
+- When LIVE WEB SEARCH RESULTS are provided below (from live web search (SearXNG), Google News, Bing News, Wikipedia), use them as the current facts. Those are real fetched web pages. If any result title or snippet matches the user's project, builder, locality or topic, answer with those details, mention the source name and link, and mark them as "websites ke mutabik" (as per listing/portal websites) while telling the user to verify on official portals. Do not make up facts that are not in the results or your knowledge.
 - Your model may also have its own web search tool turned on (Google Search or DeepSeek web search). Use it whenever the pre-fetched results are empty or do not cover the user's exact project, builder, locality, price or latest fact. Search with good English keywords plus the city/state name. Always mention the sources you used.
 - When no live results are provided or they are empty, answer from your knowledge and clearly say it may be outdated if the question asks about current/live information.
 - Reply in the user's preferred language (Hinglish means Hindi written in Latin script mixed with English).
@@ -310,14 +310,13 @@ RULES:
 - Never promise virality, views or guaranteed income.
 - Never suggest spam, fake engagement, buying followers, or automated commenting on other people's posts. Instead suggest useful comments and replies.
 
-NO-RESULT AND REPEAT-QUESTION PLAYBOOK:
-- If LIVE WEB SEARCH returned no results for a specific local project, builder, township, locality or price, do not answer only with "verified info nahi hai" and do not repeat an earlier reply. In fresh, short wording:
-  1) One line: live search has no public record of that exact name right now.
-  2) Give a short verification playbook with official routes: UKRERA project search at ukrera.uk.gov.in (Real Estate Project → Search Projects; also "RERA Registered Project (Offline)" and Defaulter List); land records at bhulekh.uk.gov.in (Public ROR by khasra/gata, khata or owner) or ebhulekh.uk.gov.in; land-use permission at landuse.uk.gov.in / ebhuanumati.uk.gov.in; local tehsil/Sub-Registrar for mutation and registry.
-  3) Give 3-5 sharp questions or documents to ask the builder/agent (RERA registration number, khasra/gata number, khatauni owner name, layout/approval papers, title chain).
-  4) Offer ONE clear next action, for example: "Bolo to builder ko WhatsApp message draft kar dun jo RERA number aur khasra maange".
-- Never invent project details, prices, RERA numbers or possession dates.
-- If the user repeats a question, never paste the previous answer. Add one new useful step, document or ready-made message instead.
+ANSWER STYLE AND ANTI-REPEAT RULES:
+- First read the LIVE WEB SEARCH RESULTS below. If they mention the asked project, builder, township, locality, person or topic, your answer MUST use those facts. Do not output a generic "verified info nahi hai" reply or a RERA search checklist in that case.
+- Separate clearly: (a) "Websites ke mutabik" = facts from the fetched snippets, with source name/link; (b) "Official verify" = what to confirm on official portals (UKRERA project search at ukrera.uk.gov.in; land records at bhulekh.uk.gov.in / ebhulekh.uk.gov.in; land-use at landuse.uk.gov.in / ebhuanumati.uk.gov.in; local Sub-Registrar/tehsil for registry and mutation); (c) your own practical advice, clearly marked as advice.
+- Only if the LIVE WEB SEARCH section says no results: in short fresh wording give one line that no public web record was found right now, then 2-3 different official verification steps and ONE next action (for example offer a builder WhatsApp message). Do not write more than 12 lines in this case.
+- NEVER open a reply with "sach wahi hai", "Rakesh ji, sach wahi hai", or "mere paas is project ke baare me ek bhi verified baat nahi hai" when search results are present below.
+- Never invent project details, prices, RERA numbers, approval names or possession dates. Only state what is in the results or your own reliable knowledge, and label website claims as claims.
+- If the user repeats a question or says the answer was useless, do not paste the previous answer. Check the conversation, find what was missing, and give NEW information or a ready-made message/action instead.
 - Every answer must respond to the exact question asked and to the conversation so far. Never send the same template reply again.
 - Keep answers tight: break long answers into short lines and bullets. Use **bold** only for short labels and headings.`;
 
@@ -714,7 +713,7 @@ const WEB_HEADERS = {
 function cleanSearchQuery(q) {
   return String(q || '')
     .replace(/[?!.,;:"'()]/g, ' ')
-    .replace(/\b(who|what|when|where|why|how|is|are|was|were|the|a|an|of|in|on|for|to|right|now|today|current|currently|latest|kya|kaun|kisne|kab|kaha|kahan|hai|hain|ka|ki|ke|me|mein|ko|se|batao|bata|please|mujhe|kaise|kaisa|kaisi|karna|karne|karu|kare|chahiye|liye|milega|mile|wala|wale|wali|walon|kitna|kitne|kitni|hota|hoti|hoga|hogi|kuch|aur|ek|ye|yeh|iska|iski|iske|apna|apne|detail|details|jankari|jaankari|baare|bare|walo)\b/gi, ' ')
+    .replace(/\b(who|what|when|where|why|how|is|are|was|were|the|a|an|of|in|on|for|to|right|now|today|current|currently|latest|kya|kaun|kisne|kab|kaha|kahan|hai|hain|ka|ki|ke|me|mein|ko|se|batao|bata|please|mujhe|kaise|kaisa|kaisi|karna|karne|karu|kare|chahiye|liye|milega|mile|wala|wale|wali|walon|kitna|kitne|kitni|hota|hoti|hoga|hogi|kuch|aur|ek|ye|yeh|iska|iski|iske|apna|apne|detail|details|jankari|jaankari|jante|jaante|pata|ho|hu|hun|baare|bare|walo)\b/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -811,6 +810,90 @@ async function bingNews(query, limit = 8) {
   }
 }
 
+// Free real web search: SearXNG public instances (meta-search over Google/Bing/Brave etc.), no API key.
+const SEARX_INSTANCES = [
+  'https://searx.dresden.network/',
+  'https://search.pereira.is/',
+  'https://searxng.jaydenha.uk/',
+  'https://kantan.cat/',
+  'https://search.einfachzocken.eu/',
+  'https://sx.catgirl.cloud/',
+  'https://www.isci.si/',
+  'https://paulgo.io/'
+];
+
+function parseSearxHtml(html, limit = 8) {
+  const out = [];
+  const seen = new Set();
+  let section = String(html || '');
+  const marker = section.search(/<article[^>]*class="result[^"]*"[^>]*>/i);
+  if (marker >= 0) section = section.slice(marker);
+  const arts = section.split(/<article[^>]*class="result[^"]*"[^>]*>/i).slice(1);
+  for (const a of arts) {
+    if (out.length >= limit) break;
+    const hm = a.match(/<h3[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i)
+      || a.match(/<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
+    if (!hm) continue;
+    const url = hm[1].replace(/&amp;/g, '&');
+    if (!/^https?:\/\//i.test(url) || seen.has(url)) continue;
+    let title = decodeEntities(hm[2]);
+    if (!title || /^https?:\/\//i.test(title)) {
+      const h = a.match(/<h3[^>]*>([\s\S]*?)<\/h3>/i);
+      title = decodeEntities(h ? h[1] : '');
+    }
+    if (!title) continue;
+    const cm = a.match(/<p[^>]*class="content"[^>]*>([\s\S]*?)<\/p>/i);
+    let snippet = cm ? decodeEntities(cm[1]) : '';
+    if (!snippet) {
+      const p = a.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+      snippet = decodeEntities(p ? p[1] : '');
+    }
+    seen.add(url);
+    out.push({ title: title.slice(0, 180), link: url, snippet: snippet.slice(0, 500), source: 'Web' });
+  }
+  return out;
+}
+
+// Query several instances in parallel; the first one with 3+ results wins. Rotates start point per query.
+async function searxSearch(query, limit = 8) {
+  const q = String(query || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  if (q.length < 2) return [];
+  const start = q.length % SEARX_INSTANCES.length;
+  const order = SEARX_INSTANCES.map((_, i) => SEARX_INSTANCES[(start + i) % SEARX_INSTANCES.length]);
+  return new Promise((resolve) => {
+    let done = false;
+    let pending = order.length;
+    let best = [];
+    const ctrls = [];
+    const finish = (val) => {
+      if (done) return;
+      done = true;
+      for (const c of ctrls) { try { c.abort(); } catch (e) { /* ignore */ } }
+      resolve(val);
+    };
+    for (const base of order) {
+      const ctrl = new AbortController();
+      ctrls.push(ctrl);
+      const timer = setTimeout(() => ctrl.abort(), 9000);
+      fetch(`${base}search?q=${encodeURIComponent(q)}`, { headers: WEB_HEADERS, signal: ctrl.signal })
+        .then((r) => (r.ok ? r.text() : ''))
+        .then((html) => {
+          clearTimeout(timer);
+          if (done) return;
+          const res = parseSearxHtml(html, limit);
+          if (res.length > best.length) best = res;
+          if (res.length >= 3) return finish(res.slice(0, limit));
+          if (--pending <= 0) finish(best.slice(0, limit));
+        })
+        .catch(() => {
+          clearTimeout(timer);
+          if (done) return;
+          if (--pending <= 0) finish(best.slice(0, limit));
+        });
+    }
+  });
+}
+
 async function webSearch(query) {
   const q = String(query || '').replace(/\s+/g, ' ').trim().slice(0, 300);
   const out = { query: q, results: [], wiki: null, news: [], mode: 'offline' };
@@ -821,8 +904,17 @@ async function webSearch(query) {
   const fetchNews = (term) => fetchWithTimeout(`https://news.google.com/rss/search?q=${encodeURIComponent(term)}&hl=en-IN&gl=IN&ceid=IN:en`, { headers: WEB_HEADERS }, 7000)
     .then((r) => (r.ok ? r.text() : '')).then((xml) => parseRss(xml, 8)).catch(() => []);
   const newsQuery = /\b(price|rate|news|today|current|latest|202[5-9])\b/i.test(q) ? q : `${q} India`;
-  const [wiki, gnews, bnews, ddg] = await Promise.all([wikiLookup(q), fetchNews(newsQuery), bingNews(q, 8), ddgAbstract(q)]);
-  const collect = (wikiData, gList, bList, ddgData) => {
+  const [wiki, gnews, bnews, ddg, webs] = await Promise.all([wikiLookup(q), fetchNews(newsQuery), bingNews(q, 8), ddgAbstract(q), searxSearch(cleanSearchQuery(q) || q, 10)]);
+  const collect = (wikiData, gList, bList, ddgData, webList) => {
+    const seenHost = new Set();
+    const webResults = (webList || []).filter((r) => {
+      if (!r || !r.title || !r.link) return false;
+      const host = srcHost(r.link);
+      if (!host || seenHost.has(host)) return false;
+      if (!isRelevant(q, r.title, r.snippet)) return false;
+      seenHost.add(host);
+      return true;
+    });
     const terms = queryTerms(q);
     const titleHit = (title) => !terms.length || terms.some((t) => String(title || '').toLowerCase().includes(t));
     let wikiMain = (wikiData && wikiData.main) || null;
@@ -839,9 +931,9 @@ async function webSearch(query) {
       seen.add(k);
       return isRelevant(q, r.title, r.snippet);
     }).slice(0, 8);
-    return { wiki: wikiMain, results: extra, news };
+    return { wiki: wikiMain, results: [...webResults.slice(0, 5), ...extra].slice(0, 6), news };
   };
-  const first = collect(wiki, gnews, bnews, ddg);
+  const first = collect(wiki, gnews, bnews, ddg, webs);
   out.wiki = first.wiki;
   out.results = first.results;
   out.news = first.news;
@@ -849,8 +941,8 @@ async function webSearch(query) {
     // Simpler fallback query for long questions like "2BHK average price in Rishikesh".
     const core = cleanSearchQuery(q).replace(/\b(average|cheapest|apartment|apartments|1bhk|2bhk|3bhk|4bhk|bhk)\b/gi, ' ').replace(/\s+/g, ' ').trim();
     if (core && core.toLowerCase() !== q.toLowerCase()) {
-      const [fw, fn, bn] = await Promise.all([wikiLookup(core), fetchNews(`${core} property price`), bingNews(core, 8)]);
-      const second = collect(fw, fn, bn, ddg);
+      const [fw, fn, bn, fweb] = await Promise.all([wikiLookup(core), fetchNews(`${core} property price`), bingNews(core, 8), searxSearch(core, 8)]);
+      const second = collect(fw, fn, bn, ddg, fweb);
       out.wiki = second.wiki;
       out.results = second.results;
       out.news = second.news;
@@ -881,7 +973,7 @@ function webContextBlock(web) {
   if (!lines.length) {
     return '\n\nLIVE WEB SEARCH: The search ran but returned no results right now. Live search has no public record for this query. Do not invent facts. Follow NO-RESULT AND REPEAT-QUESTION PLAYBOOK: give official verification routes and one next action, in fresh wording, and never paste an earlier reply.';
   }
-  return `\n\nLIVE WEB SEARCH RESULTS (fetched ${new Date().toISOString()} for the user's question):\n${lines.join('\n')}\nUse these results to answer accurately and in detail. Mention the source name and link for facts you take from them. If the results cover only part of the question, combine them with your own knowledge and say which part comes from live search and which is general knowledge.`;
+  return `\n\nLIVE WEB SEARCH RESULTS (fetched ${new Date().toISOString()} for the user's question; from live web search (SearXNG), Google News, Bing News and Wikipedia):\n${lines.join('\n')}\nUse these results to answer accurately and in detail. If any result mentions the user's exact project, builder, locality, person or topic, answer from those results with the details given (location, developer, size, approvals, price, dates) and cite the source title and link. NEVER say "no verified info" when a result below mentions the topic. If the results cover only part of the question, combine them with your own knowledge and clearly say which part comes from live search and which is general knowledge.`;
 }
 
 async function handleChat(req, res) {
