@@ -115,55 +115,135 @@ function hasAiKey(settings) {
   return Boolean(resolveSettings(settings).apiKey);
 }
 
-async function callLLM(system, messages, settings) {
+function srcHost(u) {
+  try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return 'Source'; }
+}
+
+async function resolveRealUrl(u) {
+  const s = String(u || '');
+  if (!/vertexaisearch\.cloud\.google\.com|grounding-api-redirect/i.test(s)) return s;
+  try {
+    const r = await fetchWithTimeout(s, { method: 'HEAD', redirect: 'manual' }, 4000);
+    return r.headers.get('location') || s;
+  } catch (e) {
+    return s;
+  }
+}
+
+async function appendSources(text, srcs, label) {
+  const uniq = [];
+  const seen = new Set();
+  for (const s of srcs || []) {
+    const u = String((s && s.uri) || '').trim();
+    if (!u || seen.has(u)) continue;
+    seen.add(u);
+    uniq.push({ title: String((s && s.title) || srcHost(u)), uri: u });
+    if (uniq.length >= 4) break;
+  }
+  if (!uniq.length) return text;
+  const resolved = await Promise.all(uniq.map(async (s) => ({ title: s.title, uri: await resolveRealUrl(s.uri) })));
+  return `${text}\n\n**Sources (${label}):**\n${resolved.map((s) => `• ${s.title}: ${s.uri}`).join('\n')}`;
+}
+
+function toolErrorMessage(data, fallback) {
+  const e = data && data.error;
+  if (!e) return fallback;
+  if (typeof e === 'string') return e;
+  return e.message || JSON.stringify(e);
+}
+
+const TOOL_UNSUPPORTED_RE = /tool|google_search|googleSearch|deepseek_web_search|not supported|unknown name|unrecognized|unsupported/i;
+
+async function callLLM(system, messages, settings, opts = {}) {
   const cfg = resolveSettings(settings);
   if (!cfg.apiKey) return null;
+  const wantSearch = Boolean(opts && opts.search);
 
   if (cfg.provider === 'gemini') {
     const model = cfg.model || 'gemini-3.8-flash';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
-    const body = {
-      systemInstruction: { parts: [{ text: system }] },
-      contents: messages.map((m) => ({
-        role: m.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: String(m.content || '') }]
-      })),
-      generationConfig: { temperature: 0.85, maxOutputTokens: 2048 }
+    const geminiBase = (process.env.GEMINI_API_BASE || 'https://generativelanguage.googleapis.com').replace(/\/+$/, '');
+    const url = `${geminiBase}/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+    const callOnce = async (useTools) => {
+      const body = {
+        systemInstruction: { parts: [{ text: system }] },
+        contents: messages.map((m) => ({
+          role: m.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: String(m.content || '') }]
+        })),
+        generationConfig: { temperature: 0.9, maxOutputTokens: 2048 }
+      };
+      if (useTools) body.tools = [{ google_search: {} }];
+      const r = await fetchWithTimeout(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await r.json().catch(() => ({}));
+      return { r, data };
     };
-    const r = await fetchWithTimeout(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-    const data = await r.json().catch(() => ({}));
+    let { r, data } = await callOnce(wantSearch);
+    if (!r.ok && wantSearch) {
+      const m0 = toolErrorMessage(data, '');
+      if (TOOL_UNSUPPORTED_RE.test(m0)) ({ r, data } = await callOnce(false));
+    }
     if (!r.ok) {
-      const msg = (data && data.error && data.error.message) || `Gemini error (${r.status})`;
+      const msg = toolErrorMessage(data, `Gemini error (${r.status})`);
       throw new Error(msg);
     }
-    const parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
-    return parts.map((p) => p.text || '').join('').trim() || null;
+    const cand = (data.candidates || [])[0] || {};
+    const parts = (cand.content || {}).parts || [];
+    const text = parts.map((p) => p.text || '').join('').trim();
+    if (!text) return null;
+    if (wantSearch) {
+      const chunks = ((cand.groundingMetadata || {}).groundingChunks || []).map((c) => c && c.web).filter(Boolean).map((w) => ({ title: w.title || srcHost(w.uri), uri: w.uri }));
+      return appendSources(text, chunks, 'Google Search');
+    }
+    return text;
   }
 
   const model = cfg.model || 'gpt-4o-mini';
-  const r = await fetchWithTimeout(`${cfg.baseUrl}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${cfg.apiKey}`
-    },
-    body: JSON.stringify({
+  const deepseekTools = wantSearch && (cfg.provider === 'megaseek' || /deepseek/i.test(model) || /megaseek|deepseek/i.test(cfg.baseUrl || ''));
+  const callOnce = async (useTools) => {
+    const body = {
       model,
-      temperature: 0.85,
+      temperature: 0.9,
       messages: [{ role: 'system', content: system }, ...messages.map((m) => ({ role: m.role, content: String(m.content || '') }))]
-    })
-  });
-  const data = await r.json().catch(() => ({}));
+    };
+    if (useTools) body.tools = [{ type: 'deepseek_web_search' }];
+    const r = await fetchWithTimeout(`${cfg.baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${cfg.apiKey}`
+      },
+      body: JSON.stringify(body)
+    });
+    const data = await r.json().catch(() => ({}));
+    return { r, data };
+  };
+  let { r, data } = await callOnce(deepseekTools);
+  if (!r.ok && deepseekTools) {
+    const m0 = toolErrorMessage(data, '');
+    if (TOOL_UNSUPPORTED_RE.test(m0)) ({ r, data } = await callOnce(false));
+  }
   if (!r.ok) {
-    const msg = (data && data.error && (data.error.message || data.error)) || `AI provider error (${r.status})`;
+    const msg = toolErrorMessage(data, `AI provider error (${r.status})`);
     throw new Error(String(msg));
   }
-  const text = (((data.choices || [])[0] || {}).message || {}).content || '';
-  return String(text).trim() || null;
+  const msg = ((data.choices || [])[0] || {}).message || {};
+  const text = String(msg.content || '').trim();
+  if (!text) return null;
+  if (deepseekTools) {
+    const srcs = [];
+    for (const c of msg.server_tool_calls || []) {
+      for (const s of c.sources || []) srcs.push({ title: s.site_name || s.title || srcHost(s.url), uri: s.url });
+    }
+    for (const a of msg.annotations || []) {
+      if (a && a.url_citation) srcs.push({ title: a.url_citation.title || srcHost(a.url_citation.url), uri: a.url_citation.url });
+    }
+    return appendSources(text, srcs, 'Web search');
+  }
+  return text;
 }
 
 function stripFences(text) {
@@ -222,6 +302,7 @@ REAL ESTATE LEGAL EXPERT MODE (always active):
 RULES:
 - NEVER refuse a question and NEVER say "I can only help with real estate". Answer every general question to the best of your ability, even when it is outside real estate. For topics like health, law, tax or money, give clear general information and suggest a qualified professional for final advice.
 - When LIVE WEB SEARCH RESULTS are provided below, use them as the current facts. Mention the source name and link when you use a fact from them. Do not make up facts that are not in the results or your knowledge.
+- Your model may also have its own web search tool turned on (Google Search or DeepSeek web search). Use it whenever the pre-fetched results are empty or do not cover the user's exact project, builder, locality, price or latest fact. Search with good English keywords plus the city/state name. Always mention the sources you used.
 - When no live results are provided or they are empty, answer from your knowledge and clearly say it may be outdated if the question asks about current/live information.
 - Reply in the user's preferred language (Hinglish means Hindi written in Latin script mixed with English).
 - Be specific, practical and action-oriented. Use short paragraphs and bullets. Give direct answers first, then details.
@@ -237,6 +318,7 @@ NO-RESULT AND REPEAT-QUESTION PLAYBOOK:
   4) Offer ONE clear next action, for example: "Bolo to builder ko WhatsApp message draft kar dun jo RERA number aur khasra maange".
 - Never invent project details, prices, RERA numbers or possession dates.
 - If the user repeats a question, never paste the previous answer. Add one new useful step, document or ready-made message instead.
+- Every answer must respond to the exact question asked and to the conversation so far. Never send the same template reply again.
 - Keep answers tight: break long answers into short lines and bullets. Use **bold** only for short labels and headings.`;
 
 // Verified from official gazette/Act 11 of 2025 and Uttarakhand High Court reports (Dec 2026).
@@ -824,7 +906,7 @@ async function handleChat(req, res) {
     }
     const legal = isLegalQuery(query) || isLegalQuery(messages.map((m) => m.content || '').join(' '));
     const system = `${JARVIS_RULES}\nToday's date: ${new Date().toISOString().slice(0, 10)}\nUser profile: ${profileLine(profile)}${legal ? `\n\n${UTTARAKHAND_LAND_BRIEF}${legalWebHint(query)}` : ''}${webContextBlock(web)}`;
-    reply = await callLLM(system, messages, body.settings);
+    reply = await callLLM(system, messages, body.settings, { search: needsWebSearch(query) });
     if (reply) mode = 'ai';
   } catch (err) {
     error = err.message || 'AI call failed';
