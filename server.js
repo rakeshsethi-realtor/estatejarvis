@@ -227,7 +227,17 @@ RULES:
 - Be specific, practical and action-oriented. Use short paragraphs and bullets. Give direct answers first, then details.
 - Never invent market statistics, prices or legal facts. If a number needs checking, say "verify locally".
 - Never promise virality, views or guaranteed income.
-- Never suggest spam, fake engagement, buying followers, or automated commenting on other people's posts. Instead suggest useful comments and replies.`;
+- Never suggest spam, fake engagement, buying followers, or automated commenting on other people's posts. Instead suggest useful comments and replies.
+
+NO-RESULT AND REPEAT-QUESTION PLAYBOOK:
+- If LIVE WEB SEARCH returned no results for a specific local project, builder, township, locality or price, do not answer only with "verified info nahi hai" and do not repeat an earlier reply. In fresh, short wording:
+  1) One line: live search has no public record of that exact name right now.
+  2) Give a short verification playbook with official routes: UKRERA project search at ukrera.uk.gov.in (Real Estate Project → Search Projects; also "RERA Registered Project (Offline)" and Defaulter List); land records at bhulekh.uk.gov.in (Public ROR by khasra/gata, khata or owner) or ebhulekh.uk.gov.in; land-use permission at landuse.uk.gov.in / ebhuanumati.uk.gov.in; local tehsil/Sub-Registrar for mutation and registry.
+  3) Give 3-5 sharp questions or documents to ask the builder/agent (RERA registration number, khasra/gata number, khatauni owner name, layout/approval papers, title chain).
+  4) Offer ONE clear next action, for example: "Bolo to builder ko WhatsApp message draft kar dun jo RERA number aur khasra maange".
+- Never invent project details, prices, RERA numbers or possession dates.
+- If the user repeats a question, never paste the previous answer. Add one new useful step, document or ready-made message instead.
+- Keep answers tight: break long answers into short lines and bullets. Use **bold** only for short labels and headings.`;
 
 // Verified from official gazette/Act 11 of 2025 and Uttarakhand High Court reports (Dec 2026).
 // Injected only for Uttarakhand/legal questions to save tokens and keep answers grounded.
@@ -244,7 +254,8 @@ const UTTARAKHAND_LAND_BRIEF = `UTTARAKHAND LAND LAW BRIEF (state of knowledge: 
 10. Consequences of violation: transfer is void, land can vest in the State under section 167, plus criminal and financial risk. Illegal routes to warn against: benami purchases, false affidavits, fake family/relative claims, forged power of attorney, undervalued deeds and backdated documents.
 11. NRI/OCI: FEMA generally bars purchase of agricultural/plantation land by foreign nationals/OCIs (except specific permitted cases); residential/commercial property is allowed subject to FEMA rules — verify current FEMA position and RBI rules.
 12. Other latest notes reported in 2026: e-Bhu-Anumati online land-use permission process; homestay registration rules 2026 reported to allow permanent residents only with 5-year renewal — verify with the district tourism office.
-13. Always end legal answers with a short "Verify: check latest gazette/portal (landuse.uk.gov.in, Invest Uttarakhand) and consult a local advocate before signing or paying."`;
+13. Always end legal answers with a short "Verify: check latest gazette/portal (landuse.uk.gov.in, Invest Uttarakhand) and consult a local advocate before signing or paying."
+14. Official verification portals: UKRERA project search — ukrera.uk.gov.in (Real Estate Project > Search Projects; also "RERA Registered Project (Offline)" and Defaulter List); land records — bhulekh.uk.gov.in (Public ROR by khasra/gata, khata, owner) and ebhulekh.uk.gov.in; land-use permission — landuse.uk.gov.in and ebhuanumati.uk.gov.in; registry and mutation — local Sub-Registrar and tehsil.`;
 
 function isLegalQuery(text) {
   const t = String(text || '').toLowerCase();
@@ -786,7 +797,7 @@ function webContextBlock(web) {
   for (const r of web.results || []) lines.push(`${r.source || 'Web'} — ${r.title}: ${(r.snippet || '').slice(0, 400)}${r.link ? ` (${r.link})` : ''}`);
   for (const n of web.news || []) lines.push(`News — ${n.title} (${n.source || 'News'}${n.date ? ', ' + n.date : ''}): ${(n.snippet || '').slice(0, 260)} ${n.link}`);
   if (!lines.length) {
-    return '\n\nLIVE WEB SEARCH: The search ran but returned no results right now. Say clearly that live search gave no results, then answer from your knowledge and warn that the facts may be outdated.';
+    return '\n\nLIVE WEB SEARCH: The search ran but returned no results right now. Live search has no public record for this query. Do not invent facts. Follow NO-RESULT AND REPEAT-QUESTION PLAYBOOK: give official verification routes and one next action, in fresh wording, and never paste an earlier reply.';
   }
   return `\n\nLIVE WEB SEARCH RESULTS (fetched ${new Date().toISOString()} for the user's question):\n${lines.join('\n')}\nUse these results to answer accurately and in detail. Mention the source name and link for facts you take from them. If the results cover only part of the question, combine them with your own knowledge and say which part comes from live search and which is general knowledge.`;
 }

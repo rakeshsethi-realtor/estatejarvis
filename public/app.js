@@ -5,11 +5,13 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const linkify = (s = '') => esc(s).replace(/https?:\/\/[^\s<)]+/g, (u) => {
-    const tail = u.match(/[.,;:!?]+$/);
-    const clean = tail ? u.slice(0, -tail[0].length) : u;
-    return `<a href="${clean}" target="_blank" rel="noopener noreferrer">${clean}</a>${tail ? tail[0] : ''}`;
-  });
+  const linkify = (s = '') => esc(s)
+    .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/https?:\/\/[^\s<)]+/g, (u) => {
+      const tail = u.match(/[.,;:!?]+$/);
+      const clean = tail ? u.slice(0, -tail[0].length) : u;
+      return `<a href="${clean}" target="_blank" rel="noopener noreferrer">${clean}</a>${tail ? tail[0] : ''}`;
+    });
   const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
   const pad2 = (n) => String(n).padStart(2, '0');
   const localDateStr = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
